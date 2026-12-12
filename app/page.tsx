@@ -5,6 +5,7 @@ import type { Plan, PlanAction, TraceStep } from "@/lib/agent";
 
 type Decision = "approved" | "skipped";
 type LogEntry = { id: string; title: string; decision: Decision; at: string };
+type Tab = "paste" | "gmail" | "whatsapp";
 type Match = { id: string; from: string; subject: string; date: string };
 
 const typeLabel: Record<PlanAction["type"], string> = {
@@ -14,6 +15,9 @@ const typeLabel: Record<PlanAction["type"], string> = {
   reminder: "Reminder",
 };
 
+const WA_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
+const WA_JOIN = process.env.NEXT_PUBLIC_WHATSAPP_JOIN_CODE ?? "";
+
 export default function Home() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,6 +26,7 @@ export default function Home() {
   const [trace, setTrace] = useState<TraceStep[]>([]);
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [tab, setTab] = useState<Tab>("paste");
   const [connected, setConnected] = useState(false);
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -31,7 +36,20 @@ export default function Home() {
     fetch("/api/gmail/status").then((r) => r.json()).then((d) => setConnected(d.connected)).catch(() => {});
     const flag = new URLSearchParams(window.location.search).get("gmail");
     if (flag === "error") setGmailNote("Gmail connection failed. Try again.");
-    if (flag) window.history.replaceState(null, "", "/");
+    if (flag === "connected") setTab("gmail");
+    const wa = new URLSearchParams(window.location.search).get("wa");
+    if (wa) {
+      try {
+        const bin = atob(wa.replace(/-/g, "+").replace(/_/g, "/"));
+        const text = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+        setEmail(text);
+        setTab("whatsapp");
+        rescue(text);
+      } catch {
+        setError("Could not read the WhatsApp message link.");
+      }
+    }
+    if (flag || wa) window.history.replaceState(null, "", "/");
   }, []);
 
   async function findEmails() {
@@ -68,8 +86,8 @@ export default function Home() {
     setGmailNote("Gmail disconnected.");
   }
 
-  async function loadDemo() {
-    const res = await fetch("/api/demo-email");
+  async function loadDemo(type: "email" | "whatsapp" = "email") {
+    const res = await fetch(`/api/demo-email?type=${type}`);
     const data = await res.json();
     setEmail(data.email);
   }
@@ -117,79 +135,135 @@ export default function Home() {
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Skyfix</h1>
         <p className="mt-1 text-zinc-600">
-          Connect Gmail and the agent finds your flight cancellation email, works out what is affected, and prepares the fix. You approve every step.
+          Connect Gmail or WhatsApp, or paste a message. The agent works out what the cancellation affects and prepares the fix. You approve every step.
         </p>
       </header>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-semibold">Your cancellation email</h2>
-        {!connected ? (
-          <div className="mt-2">
-            <p className="text-sm text-zinc-600">
-              Connect Gmail and Skyfix will look for an airline cancellation email. It searches only for flight disruption
-              messages, shows you the match, and reads nothing else until you confirm. Read-only access.
-            </p>
-            <a href="/api/auth/google" className="mt-3 inline-block rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white">
-              Connect Gmail
-            </a>
-          </div>
-        ) : (
-          <div className="mt-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                onClick={findEmails}
-                disabled={searching || loading}
-                className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white disabled:opacity-50"
-              >
-                {searching ? "Searching Gmail..." : "Find my cancellation email"}
-              </button>
-              <button onClick={disconnect} className="text-sm text-zinc-600 underline">Disconnect Gmail</button>
+        <div className="mb-3 flex gap-2 border-b border-zinc-200 pb-2" role="tablist">
+          {([
+            ["paste", "Paste a message"],
+            ["gmail", "Connect Gmail"],
+            ["whatsapp", "Connect WhatsApp"],
+          ] as [Tab, string][]).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${tab === id ? "bg-blue-700 text-white" : "text-zinc-700 hover:bg-zinc-100"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "paste" && (
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-zinc-600">Paste an airline email or WhatsApp message, or try a sample.</p>
+              <div className="flex gap-3 text-sm">
+                <button onClick={() => loadDemo("email")} className="text-blue-700 underline">Use sample email</button>
+                <button onClick={() => loadDemo("whatsapp")} className="text-blue-700 underline">Use sample WhatsApp message</button>
+              </div>
             </div>
-            {matches && matches.length > 0 && (
-              <ul className="mt-3 space-y-2">
-                {matches.map((m) => (
-                  <li key={m.id} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3 text-sm">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{m.subject}</div>
-                      <div className="truncate text-zinc-500">{m.from} · {m.date}</div>
-                    </div>
-                    <button
-                      onClick={() => useEmail(m.id)}
-                      disabled={loading}
-                      className="shrink-0 rounded-lg bg-green-700 px-4 py-1.5 font-medium text-white disabled:opacity-50"
-                    >
-                      Use this one
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <textarea
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              rows={9}
+              placeholder="Paste the airline email or message here"
+              className="w-full rounded-lg border border-zinc-300 p-3 font-mono text-sm"
+            />
+            <button
+              onClick={() => rescue()}
+              disabled={loading || !email.trim()}
+              className="mt-3 rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white disabled:opacity-50"
+            >
+              {loading ? "Rescuing your trip..." : "Rescue my trip"}
+            </button>
           </div>
         )}
-        {gmailNote && <p className="mt-3 text-sm text-zinc-600">{gmailNote}</p>}
-        {loading && <p className="mt-3 text-sm text-blue-700">Rescuing your trip...</p>}
-        {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
 
-        <details className="mt-4 border-t border-zinc-200 pt-3">
-          <summary className="cursor-pointer text-sm text-zinc-600">Or paste an email manually</summary>
-          <div className="mt-2 flex items-center justify-end">
-            <button onClick={loadDemo} className="text-sm text-blue-700 underline">Load demo email</button>
+        {tab === "gmail" && (
+          !connected ? (
+            <div>
+              <p className="text-sm text-zinc-600">
+                Skyfix searches only for airline flight disruption emails, shows you the match, and reads nothing else until
+                you confirm. Read-only access, and you can disconnect anytime.
+              </p>
+              <a href="/api/auth/google" className="mt-3 inline-block rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white">
+                Connect Gmail
+              </a>
+              <p className="mt-2 text-xs text-zinc-500">
+                The app is in Google test mode, so only approved test accounts can connect. Everyone else can use the paste option.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={findEmails}
+                  disabled={searching || loading}
+                  className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white disabled:opacity-50"
+                >
+                  {searching ? "Searching Gmail..." : "Find my cancellation email"}
+                </button>
+                <button onClick={disconnect} className="text-sm text-zinc-600 underline">Disconnect Gmail</button>
+              </div>
+              {matches && matches.length > 0 && (
+                <ul className="mt-3 space-y-2">
+                  {matches.map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3 text-sm">
+                      <div className="min-w-0">
+                        <div className="truncate font-medium">{m.subject}</div>
+                        <div className="truncate text-zinc-500">{m.from} · {m.date}</div>
+                      </div>
+                      <button
+                        onClick={() => useEmail(m.id)}
+                        disabled={loading}
+                        className="shrink-0 rounded-lg bg-green-700 px-4 py-1.5 font-medium text-white disabled:opacity-50"
+                      >
+                        Use this one
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {loading && <p className="mt-3 text-sm text-blue-700">Rescuing your trip...</p>}
+            </div>
+          )
+        )}
+
+        {tab === "whatsapp" && (
+          <div className="text-sm text-zinc-700">
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Open WhatsApp with Skyfix using the button below.</li>
+              <li>Forward or paste your airline message to Skyfix.</li>
+              <li>Skyfix replies with a link. Tap it to see your rescue plan and approve each step.</li>
+            </ol>
+            {WA_NUMBER ? (
+              <a
+                href={`https://wa.me/${WA_NUMBER}${WA_JOIN ? `?text=${encodeURIComponent("join " + WA_JOIN)}` : ""}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-block rounded-lg bg-green-700 px-5 py-2.5 font-medium text-white"
+              >
+                Open WhatsApp
+              </a>
+            ) : (
+              <p className="mt-3 rounded-lg bg-amber-50 p-3 text-amber-800">WhatsApp number is not configured on this deployment yet.</p>
+            )}
+            {WA_JOIN && (
+              <p className="mt-2 text-xs text-zinc-500">
+                Demo number runs in the Twilio sandbox, so the first message is the join code. It is prefilled for you.
+              </p>
+            )}
+            {loading && <p className="mt-3 text-blue-700">Rescuing your trip...</p>}
           </div>
-          <textarea
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            rows={8}
-            placeholder="Paste the airline email here"
-            className="mt-1 w-full rounded-lg border border-zinc-300 p-3 font-mono text-sm"
-          />
-          <button
-            onClick={() => rescue()}
-            disabled={loading || !email.trim()}
-            className="mt-2 rounded-lg border border-blue-700 px-4 py-2 text-sm font-medium text-blue-700 disabled:opacity-50"
-          >
-            Rescue my trip
-          </button>
-        </details>
+        )}
+
+        {gmailNote && tab === "gmail" && <p className="mt-3 text-sm text-zinc-600">{gmailNote}</p>}
+        {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       </section>
 
       {plan && (

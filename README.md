@@ -31,6 +31,15 @@ Open http://localhost:3000 and click Connect Gmail. Gmail needs `GOOGLE_CLIENT_I
 
 Privacy: read-only scope, a narrow search, the user confirms the match, the token lives in a short-lived httpOnly cookie, nothing is stored, and Disconnect revokes access.
 
+## WhatsApp setup (Twilio sandbox)
+
+1. In Twilio, open Messaging, Try it out, Send a WhatsApp message, and note the sandbox number and join code.
+2. Set the sandbox webhook "When a message comes in" to `https://YOUR_DOMAIN/api/whatsapp` with method POST.
+3. Set `TWILIO_AUTH_TOKEN`, `NEXT_PUBLIC_WHATSAPP_NUMBER` (digits only) and `NEXT_PUBLIC_WHATSAPP_JOIN_CODE` in your hosting environment, then redeploy.
+4. Forward an airline message to the sandbox number. Skyfix replies with a link that opens the rescue plan with that message loaded.
+
+The webhook replies instantly with a link because Twilio waits only about 15 seconds. The agent runs in the web app.
+
 ## Roadmap
 
 - Supabase approval log

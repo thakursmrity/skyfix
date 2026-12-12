@@ -20,7 +20,7 @@ export type TraceStep = { tool: string; input: unknown };
 
 const SYSTEM = `You are Skyfix, an agent that helps a traveller after a flight cancellation.
 Work like this:
-1. Read the email and extract the airline, flight number, route, date and reason.
+1. Read the cancellation notice (an email or a short message) and extract the airline, flight number, route, date and reason.
 2. Call get_itinerary and check_knock_on to see what else is affected.
 3. Call search_alternatives for the cancelled route and for any affected connection, then carbon_compare on the options you will propose.
 4. Call calculate_compensation using the flight distance and the days of notice you can infer from the email.
@@ -34,7 +34,7 @@ export async function runAgent(email: string): Promise<{ plan: Plan; trace: Trac
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const model = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5";
   const messages: Anthropic.MessageParam[] = [
-    { role: "user", content: `Here is the cancellation email:\n\n${email}` },
+    { role: "user", content: `Here is the cancellation notice:\n\n${email}` },
   ];
   const trace: TraceStep[] = [];
 
