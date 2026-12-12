@@ -1,26 +1,160 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Skyfix visual system: an aviation route chart.
+   paper = chart ground, ink = chart blue, route = magenta airway line,
+   airway = teal for alternatives, caution = amber, ticket = thermal print white. */
+@theme inline {
+  --color-paper: #e3ebf1;
+  --color-grid: #b7c6d3;
+  --color-ink: #12304d;
+  --color-route: #c01f6b;
+  --color-airway: #0e8a8f;
+  --color-caution: #d98e04;
+  --color-ticket: #fbfdff;
+  --color-confirm: #1c8a55;
+  --font-sans: "Archivo Variable", "Archivo", system-ui, sans-serif;
+}
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-paper);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(to right, rgb(18 48 77 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(18 48 77 / 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-stretch: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-route);
+  outline-offset: 2px;
+}
+
+/* Type: one family, personality comes from width and weight. */
+.w-cond { font-stretch: 70%; word-spacing: 0.14em; }
+.w-narrow { font-stretch: 84%; word-spacing: 0.06em; }
+.w-wide { font-stretch: 116%; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Route chart */
+.chart-frame {
+  position: relative;
+  background-color: #eef3f7;
+  border: 1px solid rgb(18 48 77 / 0.35);
+}
+.chart-frame::before,
+.chart-frame::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-ink);
+}
+.chart-frame::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+.chart-frame::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.1s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+.pop { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes pop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
+
+.fade-in { animation: fade 0.6s ease both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.pulse-ring { animation: ring 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ring { from { opacity: 0.7; transform: scale(0.6); } to { opacity: 0; transform: scale(2.4); } }
+
+.shudder { animation: shudder 0.5s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+@keyframes shudder { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-3deg); } 75% { transform: translateX(3px) rotate(3deg); } }
+
+.coin { animation: coin 2.4s ease-in infinite; }
+@keyframes coin { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-46px); } }
+
+.check-in { animation: pop 0.5s 2.3s cubic-bezier(0.2, 1.6, 0.4, 1) both; transform-box: fill-box; transform-origin: center; }
+
+/* Steps */
+.step-dot { width: 12px; height: 12px; border-radius: 999px; border: 2px solid var(--color-ink); }
+.step-dot[data-state="done"] { background: var(--color-confirm); border-color: var(--color-confirm); }
+.step-dot[data-state="active"] { border-color: var(--color-route); animation: blink 1s ease-in-out infinite; background: var(--color-route); }
+.step-dot[data-state="todo"] { opacity: 0.25; }
+@keyframes blink { 50% { opacity: 0.25; } }
+
+/* Boarding pass tickets */
+.ticket-wrap {
+  filter: drop-shadow(0 1px 0 rgb(18 48 77 / 0.2)) drop-shadow(0 12px 16px rgb(18 48 77 / 0.1));
+}
+.ticket {
+  --stub: 176px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr var(--stub);
+  background: var(--color-ticket);
+  border-radius: 6px;
+  -webkit-mask:
+    radial-gradient(circle 11px at calc(100% - var(--stub)) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 11px at calc(100% - var(--stub)) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle 11px at calc(100% - var(--stub)) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 11px at calc(100% - var(--stub)) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+}
+.ticket-stub {
+  position: relative;
+  border-left: 2px dashed rgb(18 48 77 / 0.28);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.barcode {
+  height: 34px;
+  background: repeating-linear-gradient(90deg, var(--color-ink) 0 2px, transparent 2px 5px, var(--color-ink) 5px 6px, transparent 6px 9px, var(--color-ink) 9px 12px, transparent 12px 14px);
+  opacity: 0.85;
+}
+@media (max-width: 640px) {
+  .ticket { grid-template-columns: 1fr; -webkit-mask: none; mask: none; }
+  .ticket-stub { border-left: 0; border-top: 2px dashed rgb(18 48 77 / 0.28); }
+}
+
+.print-in { animation: print 0.75s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+@keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-14px); } to { clip-path: inset(0 0 0 0); transform: translateY(0); } }
+
+.stamp {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  border: 3px solid currentColor;
+  border-radius: 4px;
+  padding: 0 10px;
+  font-weight: 800;
+  font-stretch: 78%;
+  font-size: 1.3rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-9deg);
+  animation: stamp 0.32s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+  mix-blend-mode: multiply;
+}
+@keyframes stamp {
+  from { transform: rotate(-9deg) scale(2.6); opacity: 0; }
+  to { transform: rotate(-9deg) scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }

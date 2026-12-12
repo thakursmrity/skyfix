@@ -30,7 +30,10 @@ Rules:
 - Only use facts from the email and the tools. Do not invent booking details. Say that compensation depends on the airline's reason and should be confirmed.
 - Keep the summary and details short and plain.`;
 
-export async function runAgent(email: string): Promise<{ plan: Plan; trace: TraceStep[] }> {
+export async function runAgent(
+  email: string,
+  onStep?: (step: TraceStep) => void,
+): Promise<{ plan: Plan; trace: TraceStep[] }> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const model = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5";
   const messages: Anthropic.MessageParam[] = [
@@ -52,6 +55,7 @@ export async function runAgent(email: string): Promise<{ plan: Plan; trace: Trac
 
     const submit = toolUses.find((t) => t.name === "submit_plan");
     if (submit) {
+      onStep?.({ tool: "submit_plan", input: {} });
       const plan = submit.input as Plan;
       plan.actions = plan.actions.map((a) =>
         a.type === "reminder" && a.reminder_date
@@ -67,6 +71,7 @@ export async function runAgent(email: string): Promise<{ plan: Plan; trace: Trac
       role: "user",
       content: toolUses.map((t) => {
         trace.push({ tool: t.name, input: t.input });
+        onStep?.({ tool: t.name, input: t.input });
         return {
           type: "tool_result" as const,
           tool_use_id: t.id,
