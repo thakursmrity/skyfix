@@ -1,0 +1,15 @@
+From: Aurora Air Customer Care <care@aurora-air.example>
+To: you@example.com
+Subject: Your flight AU112 on 20 Dec has been cancelled
+
+Dear Traveller,
+
+We are sorry to tell you that your flight AU112 from Delhi (DEL) to London Heathrow (LHR), scheduled to depart on 20 December 2026 at 02:40, has been cancelled due to an aircraft rotation issue.
+
+Booking reference: K7TQ4M
+Passenger: A. Traveller
+You were also booked on AU3340 from London Heathrow (LHR) to Edinburgh (EDI) on 20 December 2026 at 14:30.
+
+We were not able to notify you earlier. You may request a refund, or contact us to be rebooked on another flight.
+
+Aurora Air Customer Care

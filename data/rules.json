@@ -1,0 +1,14 @@
+{
+  "note": "Demo summary of EU261 style flat compensation. Verify amounts and conditions on the official EU or UK sources before relying on them.",
+  "bands": [
+    { "max_km": 1500, "amount_eur": 250 },
+    { "max_km": 3500, "amount_eur": 400 },
+    { "max_km": 100000, "amount_eur": 600 }
+  ],
+  "conditions": [
+    "Cancellation notified less than 14 days before departure is generally eligible.",
+    "Not payable if the airline proves extraordinary circumstances outside its control, such as severe weather or air traffic strikes.",
+    "An aircraft rotation or technical issue is usually treated as within the airline's control, but this should be confirmed.",
+    "Rebooking or a refund is owed in addition to compensation."
+  ]
+}

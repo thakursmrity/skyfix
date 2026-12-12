@@ -1,0 +1,8 @@
+{
+  "booking_ref": "K7TQ4M",
+  "passenger": "A. Traveller",
+  "flights": [
+    { "flight": "AU112", "airline": "Aurora Air (UK carrier)", "from": "DEL", "to": "LHR", "departs": "2026-12-20T02:40:00+05:30", "arrives": "2026-12-20T07:30:00+00:00", "distance_km": 6700, "status": "cancelled" },
+    { "flight": "AU3340", "airline": "Aurora Air (UK carrier)", "from": "LHR", "to": "EDI", "departs": "2026-12-20T14:30:00+00:00", "arrives": "2026-12-20T15:55:00+00:00", "distance_km": 530, "status": "at risk" }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "note": "Illustrative demo values in kg CO2e per passenger per km. Replace with the Google Travel Impact Model API for real figures.",
+  "kg_per_km": { "flight_long": 0.15, "flight_short": 0.2, "train": 0.035 }
+}
