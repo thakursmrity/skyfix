@@ -1,12 +1,12 @@
 # Skyfix
 
-An AI agent that rescues travellers from cancelled flights. Paste the airline email and the agent finds what is affected, proposes rebooking options with carbon labels, drafts the compensation claim, and sets a follow-up reminder. Nothing happens until the traveller approves each step.
+An AI agent that rescues travellers from cancelled flights. Connect Gmail (or paste the email) and the agent finds what is affected, proposes rebooking options with carbon labels, drafts the compensation claim, and sets a follow-up reminder. Nothing happens until the traveller approves each step.
 
 Built by team Mission Automatable for the Agent Stack 48 hackathon.
 
 ## How it works
 
-1. The email goes to `/api/agent`.
+1. The user connects Gmail (read-only). The app runs one filtered search for airline disruption emails, shows only sender, subject and date, and reads the body only after the user clicks Use this one. The email goes to `/api/agent`.
 2. Claude runs a tool loop (max 8 turns): `get_itinerary`, `check_knock_on`, `search_alternatives`, `carbon_compare`, `calculate_compensation`, then `submit_plan`.
 3. The page shows each proposed action as a card with Approve or Skip, plus an approval log.
 
@@ -20,10 +20,18 @@ cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
 npm run dev
 ```
 
-Open http://localhost:3000, click Load demo email, then Rescue my trip.
+Open http://localhost:3000 and click Connect Gmail. Gmail needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see below). Without them, open Or paste an email manually and click Load demo email.
+
+## Gmail setup
+
+1. In Google Cloud Console, create a project and enable the Gmail API.
+2. Configure the OAuth consent screen in Testing mode and add your Google accounts as test users.
+3. Create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/google/callback` and your deployed URL plus `/api/auth/google/callback`.
+4. Put the client id and secret in `.env.local` and in your hosting environment settings.
+
+Privacy: read-only scope, a narrow search, the user confirms the match, the token lives in a short-lived httpOnly cookie, nothing is stored, and Disconnect revokes access.
 
 ## Roadmap
 
-- Gmail connect with a filtered, read-only search for airline disruption emails
 - Supabase approval log
 - Live flight and carbon APIs

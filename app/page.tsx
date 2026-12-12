@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Plan, PlanAction, TraceStep } from "@/lib/agent";
 
 type Decision = "approved" | "skipped";
 type LogEntry = { id: string; title: string; decision: Decision; at: string };
+type Match = { id: string; from: string; subject: string; date: string };
 
 const typeLabel: Record<PlanAction["type"], string> = {
   rebook: "Rebook",
@@ -21,6 +22,51 @@ export default function Home() {
   const [trace, setTrace] = useState<TraceStep[]>([]);
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [matches, setMatches] = useState<Match[] | null>(null);
+  const [gmailNote, setGmailNote] = useState("");
+
+  useEffect(() => {
+    fetch("/api/gmail/status").then((r) => r.json()).then((d) => setConnected(d.connected)).catch(() => {});
+    const flag = new URLSearchParams(window.location.search).get("gmail");
+    if (flag === "error") setGmailNote("Gmail connection failed. Try again.");
+    if (flag) window.history.replaceState(null, "", "/");
+  }, []);
+
+  async function findEmails() {
+    setSearching(true);
+    setGmailNote("");
+    setMatches(null);
+    try {
+      const res = await fetch("/api/gmail/search");
+      const data = await res.json();
+      if (res.status === 401) setConnected(false);
+      if (!res.ok) throw new Error(data.error ?? "Search failed");
+      setMatches(data.matches);
+      if (data.matches.length === 0) setGmailNote("No flight cancellation emails found in the last 90 days.");
+    } catch (e) {
+      setGmailNote(e instanceof Error ? e.message : "Search failed");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function useEmail(id: string) {
+    setGmailNote("");
+    const res = await fetch(`/api/gmail/message?id=${id}`);
+    const data = await res.json();
+    if (!res.ok) return setGmailNote(data.error ?? "Could not read that email.");
+    setEmail(data.email);
+    await rescue(data.email);
+  }
+
+  async function disconnect() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setConnected(false);
+    setMatches(null);
+    setGmailNote("Gmail disconnected.");
+  }
 
   async function loadDemo() {
     const res = await fetch("/api/demo-email");
@@ -28,7 +74,7 @@ export default function Home() {
     setEmail(data.email);
   }
 
-  async function rescue() {
+  async function rescue(text: string = email) {
     setLoading(true);
     setError("");
     setPlan(null);
@@ -38,7 +84,7 @@ export default function Home() {
       const res = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: text }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Request failed");
@@ -71,31 +117,79 @@ export default function Home() {
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Skyfix</h1>
         <p className="mt-1 text-zinc-600">
-          Paste a flight cancellation email. The agent works out what is affected and prepares the fix. You approve every step.
+          Connect Gmail and the agent finds your flight cancellation email, works out what is affected, and prepares the fix. You approve every step.
         </p>
       </header>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <label htmlFor="email" className="text-sm font-medium">Cancellation email</label>
-          <button onClick={loadDemo} className="text-sm text-blue-700 underline">Load demo email</button>
-        </div>
-        <textarea
-          id="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          rows={9}
-          placeholder="Paste the airline email here"
-          className="w-full rounded-lg border border-zinc-300 p-3 font-mono text-sm"
-        />
-        <button
-          onClick={rescue}
-          disabled={loading || !email.trim()}
-          className="mt-3 rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white disabled:opacity-50"
-        >
-          {loading ? "Rescuing your trip..." : "Rescue my trip"}
-        </button>
+        <h2 className="font-semibold">Your cancellation email</h2>
+        {!connected ? (
+          <div className="mt-2">
+            <p className="text-sm text-zinc-600">
+              Connect Gmail and Skyfix will look for an airline cancellation email. It searches only for flight disruption
+              messages, shows you the match, and reads nothing else until you confirm. Read-only access.
+            </p>
+            <a href="/api/auth/google" className="mt-3 inline-block rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white">
+              Connect Gmail
+            </a>
+          </div>
+        ) : (
+          <div className="mt-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={findEmails}
+                disabled={searching || loading}
+                className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white disabled:opacity-50"
+              >
+                {searching ? "Searching Gmail..." : "Find my cancellation email"}
+              </button>
+              <button onClick={disconnect} className="text-sm text-zinc-600 underline">Disconnect Gmail</button>
+            </div>
+            {matches && matches.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {matches.map((m) => (
+                  <li key={m.id} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3 text-sm">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{m.subject}</div>
+                      <div className="truncate text-zinc-500">{m.from} · {m.date}</div>
+                    </div>
+                    <button
+                      onClick={() => useEmail(m.id)}
+                      disabled={loading}
+                      className="shrink-0 rounded-lg bg-green-700 px-4 py-1.5 font-medium text-white disabled:opacity-50"
+                    >
+                      Use this one
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {gmailNote && <p className="mt-3 text-sm text-zinc-600">{gmailNote}</p>}
+        {loading && <p className="mt-3 text-sm text-blue-700">Rescuing your trip...</p>}
         {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+
+        <details className="mt-4 border-t border-zinc-200 pt-3">
+          <summary className="cursor-pointer text-sm text-zinc-600">Or paste an email manually</summary>
+          <div className="mt-2 flex items-center justify-end">
+            <button onClick={loadDemo} className="text-sm text-blue-700 underline">Load demo email</button>
+          </div>
+          <textarea
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            rows={8}
+            placeholder="Paste the airline email here"
+            className="mt-1 w-full rounded-lg border border-zinc-300 p-3 font-mono text-sm"
+          />
+          <button
+            onClick={() => rescue()}
+            disabled={loading || !email.trim()}
+            className="mt-2 rounded-lg border border-blue-700 px-4 py-2 text-sm font-medium text-blue-700 disabled:opacity-50"
+          >
+            Rescue my trip
+          </button>
+        </details>
       </section>
 
       {plan && (
