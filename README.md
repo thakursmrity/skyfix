@@ -7,7 +7,7 @@ Built by team Mission Automatable for the Agent Stack 48 hackathon.
 ## Try it in one minute (no sign in)
 
 1. Open https://skyfix-agent.vercel.app/
-2. Press **BA713 Zurich to London** (or the Delhi to London sample), then **Check this flight**.
+2. Press **BA713, Zurich to London** (or the Delhi to London sample), then **Check this flight**.
 3. Pick how to travel, read the emails, press **Send in demo mode**, and add the reminder to your calendar.
 
 Gmail import and real sending work only for Google accounts added as test users.
