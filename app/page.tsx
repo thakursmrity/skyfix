@@ -114,6 +114,7 @@ export default function Home() {
     const res = await fetch(`/api/demo-email?type=${type}`);
     const data = await res.json();
     setEmail(data.email);
+    document.getElementById("msg")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   async function rescue(text: string = email) {
@@ -296,86 +297,110 @@ export default function Home() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-8 lg:pb-12">
-        <div className={view === "home" ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start" : "hidden"}>
-          <div className="min-w-0 space-y-5">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Flight cancelled? Sort it in one place.</h1>
-              <p className="mt-2 max-w-[62ch] text-muted">Add the airline&apos;s notice. Skyfix finds other ways to travel, shows the carbon cost, checks what you are owed and writes the emails.</p>
+        <div className={view === "home" ? "space-y-10" : "hidden"}>
+          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1b33] via-[#173a8f] to-[#2b6be0] px-6 pb-24 pt-10 text-white sm:px-12 sm:pt-14">
+            <svg viewBox="0 0 420 220" className="pointer-events-none absolute right-4 top-6 hidden w-[26rem] md:block" fill="none" aria-hidden>
+              <path d="M20 180 Q190 10 390 70" stroke="#ff8d97" strokeWidth="3" strokeDasharray="6 9" strokeLinecap="round" />
+              <path d="M20 180 Q260 230 390 70" stroke="#7ee0b5" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="20" cy="180" r="8" fill="#fff" />
+              <circle cx="390" cy="70" r="8" fill="#fff" />
+              <path d="M196 62l22 22M218 62l-22 22" stroke="#ff8d97" strokeWidth="5" strokeLinecap="round" />
+            </svg>
+            <h1 className="display relative max-w-[17ch] text-4xl font-bold leading-[1.2] sm:text-5xl sm:leading-[1.2]">Flight cancelled? Sort it in one place.</h1>
+            <p className="relative mt-5 max-w-[48ch] text-lg leading-8 text-white/85">
+              Add the airline&apos;s notice. Skyfix finds other ways to travel, shows the carbon cost, checks what you are owed and writes the emails.
+            </p>
+          </section>
+
+          <section className="panel relative mx-auto !-mt-16 w-[calc(100%-1.5rem)] max-w-4xl p-6 shadow-xl sm:p-9" aria-label="Add your cancellation notice">
+            <label htmlFor="msg" className="display text-lg font-bold">Your cancellation notice</label>
+            <textarea
+              id="msg"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              rows={8}
+              placeholder="Paste the email or message from your airline"
+              className="mt-4 w-full rounded-xl border border-line bg-paper p-4 text-[15px] leading-7"
+            />
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button onClick={() => rescue()} disabled={!email.trim() || loading} className="btn btn-primary !px-6 !py-3 !text-base">Check this flight</button>
+              {connected ? (
+                <button onClick={findEmails} disabled={searching} className="btn btn-secondary !px-6 !py-3 !text-base">{searching ? "Searching your inbox" : "Find it in Gmail"}</button>
+              ) : (
+                <a href="/api/auth/google" className="btn btn-secondary !px-6 !py-3 !text-base">Import from Gmail</a>
+              )}
             </div>
+            {matches && matches.length > 0 && <div className="mt-5">{matchList(matches)}</div>}
+            {gmailNote && <p className="mt-4 text-sm">{gmailNote}</p>}
+            {error && <p className="mt-4 rounded-lg bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
 
-            <section className="panel p-5" aria-label="Add your cancellation notice">
-              <label htmlFor="msg" className="font-bold">Your cancellation notice</label>
-              <textarea
-                id="msg"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                rows={7}
-                placeholder="Paste the email or message from your airline"
-                className="mt-3 w-full rounded-lg border border-line bg-white p-3 text-sm leading-relaxed"
-              />
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button onClick={() => rescue()} disabled={!email.trim() || loading} className="btn btn-primary">Check this flight</button>
-                {connected ? (
-                  <button onClick={findEmails} disabled={searching} className="btn btn-secondary">{searching ? "Searching your inbox" : "Find it in Gmail"}</button>
-                ) : (
-                  <a href="/api/auth/google" className="btn btn-secondary">Import from Gmail</a>
-                )}
+            <div className="mt-8 border-t border-line pt-6">
+              <p className="font-semibold">No notice at hand? Try a sample. No sign in needed.</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {([
+                  ["real", "ZRH", "LHR", "BA713, Zurich to London", "border-airway/30 bg-[#eef3ff]"],
+                  ["email", "DEL", "LHR", "Delhi to London with a connection", "border-confirm/30 bg-[#eaf7f1]"],
+                ] as const).map(([type, a, b, label, tone]) => (
+                  <button key={type} onClick={() => loadDemo(type)} className={`rounded-2xl border-2 border-dashed p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${tone}`}>
+                    <span className="display flex items-center gap-3 text-2xl font-bold">
+                      {a}
+                      <span className="flex-1 border-t-2 border-dotted border-ink/30" />
+                      {icon(NAV[1][2])}
+                      <span className="flex-1 border-t-2 border-dotted border-ink/30" />
+                      {b}
+                    </span>
+                    <span className="mt-2 block text-sm font-medium">{label}</span>
+                  </button>
+                ))}
               </div>
-              {matches && matches.length > 0 && <div className="mt-4">{matchList(matches)}</div>}
-              {gmailNote && <p className="mt-3 text-sm">{gmailNote}</p>}
-              {error && <p className="mt-3 rounded-lg bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
+              <p className="mt-4 text-xs leading-6 text-muted">
+                BA713 on 7 December 2026 is <a className="underline" href="https://www.klaimly.co.uk/flights/ba713-zrh-lhr-2026-12-07" target="_blank" rel="noopener noreferrer">listed as cancelled</a>. The message and booking are made up for this demo. Gmail sign in works only for approved test accounts.
+              </p>
+            </div>
+          </section>
 
-              <div className="mt-5 border-t border-line pt-4">
-                <p className="text-sm font-semibold">No notice at hand? Try a sample. No sign in needed.</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button onClick={() => loadDemo("real")} className="btn btn-secondary">BA713 Zurich to London</button>
-                  <button onClick={() => loadDemo("email")} className="btn btn-secondary">Delhi to London with a connection</button>
-                </div>
-                <p className="mt-2 text-xs text-muted">
-                  BA713 on 7 December 2026 is <a className="underline" href="https://www.klaimly.co.uk/flights/ba713-zrh-lhr-2026-12-07" target="_blank" rel="noopener noreferrer">listed as cancelled</a>. The message and booking are made up for this demo. Gmail sign in works only for approved test accounts.
-                </p>
-              </div>
-            </section>
+          {plan && (
+            <button onClick={() => setView("trip")} className="panel flex w-full items-center justify-between gap-3 p-5 text-left">
+              <span>
+                <span className="block text-xs text-muted">Current trip</span>
+                <span className="font-semibold">{airport(route.from)?.city ?? route.from} to {airport(route.to)?.city ?? route.to}</span>
+              </span>
+              <span className="btn btn-secondary">Open plan</span>
+            </button>
+          )}
 
+          <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_280px]">
             <section aria-label="How it works">
-              <h2 className="font-bold">How it works</h2>
-              <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+              <h2 className="display text-xl font-bold">How it works</h2>
+              <ol className="mt-5 space-y-4">
                 {[
-                  ["Add the notice", "Paste it, or import it from Gmail.", "M4 6h16v12H4zM4 7l8 6 8-6"],
-                  ["Compare your options", "Routes, carbon and compensation side by side.", "M4 20V10M12 20V4M20 20v-7"],
-                  ["Approve and send", "Read each email first. Add a reminder.", "M5 12l5 5L20 7"],
-                ].map(([t, d, path], i) => (
-                  <li key={t} className="panel p-4">
-                    <span className="grid h-10 w-10 place-items-center rounded-lg bg-airway/10 text-airway">{icon(path)}</span>
-                    <p className="mt-3 text-sm font-semibold">{i + 1}. {t}</p>
-                    <p className="mt-1 text-sm text-muted">{d}</p>
+                  ["Add the notice", "Paste it, or import it from Gmail.", "M4 6h16v12H4zM4 7l8 6 8-6", "bg-[#e8efff] text-airway"],
+                  ["Compare your options", "Routes, carbon and compensation side by side.", "M4 20V10M12 20V4M20 20v-7", "bg-[#fff1d6] text-caution"],
+                  ["Approve and send", "Read each email first. Add a reminder.", "M5 12l5 5L20 7", "bg-[#e3f5ec] text-confirm"],
+                ].map(([t, d, path, tone], i) => (
+                  <li key={t} className="panel flex items-center gap-5 p-5">
+                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${tone}`}>{icon(path)}</span>
+                    <span>
+                      <span className="block font-semibold">{i + 1}. {t}</span>
+                      <span className="mt-1 block text-sm leading-6 text-muted">{d}</span>
+                    </span>
                   </li>
                 ))}
               </ol>
+              <button onClick={() => { setView("guide"); window.scrollTo({ top: 0 }); }} className="btn btn-secondary mt-5">Test what you know about your rights</button>
             </section>
-
-            {plan && (
-              <button onClick={() => setView("trip")} className="panel flex w-full items-center justify-between gap-3 p-4 text-left">
-                <span>
-                  <span className="block text-xs text-muted">Current trip</span>
-                  <span className="font-semibold">{airport(route.from)?.city ?? route.from} to {airport(route.to)?.city ?? route.to}</span>
-                </span>
-                <span className="btn btn-secondary">Open plan</span>
-              </button>
-            )}
-          </div>
-
-          <div className="hidden md:block">
-          <Phone
-            note="BA713 is cancelled. Tap to see your options."
-            title="Zurich to London"
-            status="Example alert"
-            rows={[
-              { label: "Other ways", value: "Flight or train" },
-              { label: "Claim", value: "Checked for you" },
-              { label: "Reminder", value: "One tap" },
-            ]}
-          />
+            <div className="hidden md:block">
+              <Phone
+                note="BA713 is cancelled. Tap to see your options."
+                title="Zurich to London"
+                status="Example alert"
+                rows={[
+                  { label: "Other ways", value: "Flight or train" },
+                  { label: "Claim", value: "Checked for you" },
+                  { label: "Reminder", value: "One tap" },
+                ]}
+              />
+            </div>
           </div>
         </div>
 
