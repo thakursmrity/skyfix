@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/sora";
 
 @theme inline {
   --color-paper: #f3f5f8;
@@ -20,6 +21,7 @@ html { background: var(--color-paper); scroll-behavior: smooth; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
 :focus-visible { outline: 2px solid var(--color-airway); outline-offset: 2px; }
 .tabular { font-variant-numeric: tabular-nums; }
+.display { font-family: "Sora Variable", var(--font-sans); word-spacing: 0.04em; }
 
 @layer components {
   .panel { background: var(--color-ticket); border: 1px solid var(--color-line); border-radius: 12px; }
