@@ -28,7 +28,13 @@ Work like this:
 Rules:
 - Nothing is sent or booked by you. Every action is only a proposal the traveller approves.
 - Only use facts from the email and the tools. Do not invent booking details. Say that compensation depends on the airline's reason and should be confirmed.
-- Keep the summary and details short and plain.`;
+- Keep the summary and details short and plain.
+
+Missing data:
+- The itinerary and flight options are limited demo data. If the flight or booking reference in the notice does not match the itinerary, ignore the itinerary and use only what the notice says.
+- If there are no alternatives for the route, do not add a rebook action and never make up a flight. Say in the summary that no alternatives were found and that the traveller should ask the airline to rebook or refund.
+- calculate_compensation covers EU261 style rules only. For a route that does not touch the EU or UK, do not call it or quote its amounts. Draft the claim to ask for whatever refund or compensation applies under local rules.
+- Always finish by calling submit_plan, even with incomplete data. Include at least the claim and reminder actions.`;
 
 export async function runAgent(
   email: string,
@@ -44,14 +50,19 @@ export async function runAgent(
   for (let turn = 0; turn < 8; turn++) {
     const res = await client.messages.create({
       model,
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: SYSTEM,
       tools: toolDefinitions,
       messages,
     });
 
     const toolUses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-    if (toolUses.length === 0) break;
+    if (toolUses.length === 0) {
+      // The model answered in plain text. Ask it once more to submit a plan.
+      if (res.content.length) messages.push({ role: "assistant", content: res.content });
+      messages.push({ role: "user", content: "Call submit_plan now with the best plan the available facts allow." });
+      continue;
+    }
 
     const submit = toolUses.find((t) => t.name === "submit_plan");
     if (submit) {
