@@ -337,6 +337,23 @@ export default function Home() {
               </div>
             </section>
 
+            <section aria-label="How it works">
+              <h2 className="font-bold">How it works</h2>
+              <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+                {[
+                  ["Add the notice", "Paste it, or import it from Gmail.", "M4 6h16v12H4zM4 7l8 6 8-6"],
+                  ["Compare your options", "Routes, carbon and compensation side by side.", "M4 20V10M12 20V4M20 20v-7"],
+                  ["Approve and send", "Read each email first. Add a reminder.", "M5 12l5 5L20 7"],
+                ].map(([t, d, path], i) => (
+                  <li key={t} className="panel p-4">
+                    <span className="grid h-10 w-10 place-items-center rounded-lg bg-airway/10 text-airway">{icon(path)}</span>
+                    <p className="mt-3 text-sm font-semibold">{i + 1}. {t}</p>
+                    <p className="mt-1 text-sm text-muted">{d}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
             {plan && (
               <button onClick={() => setView("trip")} className="panel flex w-full items-center justify-between gap-3 p-4 text-left">
                 <span>
@@ -348,6 +365,7 @@ export default function Home() {
             )}
           </div>
 
+          <div className="hidden md:block">
           <Phone
             note="BA713 is cancelled. Tap to see your options."
             title="Zurich to London"
@@ -358,6 +376,7 @@ export default function Home() {
               { label: "Reminder", value: "One tap" },
             ]}
           />
+          </div>
         </div>
 
         {/* The trip stays mounted so approvals survive a visit to another screen. */}
