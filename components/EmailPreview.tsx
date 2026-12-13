@@ -9,16 +9,19 @@ type Props = {
   to: string;
   subject: string;
   initial: string;
+  /** Added under the message, and sent with it. */
+  extra?: string;
   connected: boolean;
   sent?: Sent;
   onSent: (s?: Sent) => void;
 };
 
-export default function EmailPreview({ from, to, subject, initial, connected, sent, onSent }: Props) {
+export default function EmailPreview({ from, to, subject, initial, extra, connected, sent, onSent }: Props) {
   const [text, setText] = useState(initial);
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
   const done = sent?.state === "sent" || sent?.state === "demo";
+  const full = extra ? `${text}\n\n${extra}` : text;
   const time = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   async function send() {
@@ -27,7 +30,7 @@ export default function EmailPreview({ from, to, subject, initial, connected, se
     const res = await fetch("/api/gmail/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject, text }),
+      body: JSON.stringify({ subject, text: full }),
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     if (!res?.ok) return onSent({ state: "error", note: data?.error ?? "Sending failed." });
@@ -35,7 +38,7 @@ export default function EmailPreview({ from, to, subject, initial, connected, se
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(`${subject}\n\n${text}`).catch(() => {});
+    await navigator.clipboard.writeText(`${subject}\n\n${full}`).catch(() => {});
     setCopied(true);
   }
 
@@ -60,6 +63,9 @@ export default function EmailPreview({ from, to, subject, initial, connected, se
       />
       ) : (
         <p className="line-clamp-3 whitespace-pre-line px-4 pt-3 text-sm leading-relaxed">{text.replace(/\n{2,}/g, "\n")}</p>
+      )}
+      {extra && (
+        <p className="mx-4 mt-2 whitespace-pre-line rounded-lg bg-confirm/10 px-3 py-2 text-sm leading-relaxed">{extra}</p>
       )}
       <button className="px-4 py-2 text-sm font-semibold text-airway" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {open ? "Show less" : done ? "Show full message" : "Show full message and edit"}
