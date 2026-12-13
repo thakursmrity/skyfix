@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
-import { getToken } from "@/lib/google";
+import { getToken, gmailFetch } from "@/lib/google";
 
 export async function GET() {
-  return NextResponse.json({ connected: Boolean(await getToken()) });
+  const token = await getToken();
+  if (!token) return NextResponse.json({ connected: false });
+  try {
+    const profile = await gmailFetch(token, "profile");
+    return NextResponse.json({ connected: true, email: profile.emailAddress });
+  } catch (e) {
+    const expired = e instanceof Error && e.message === "expired";
+    return NextResponse.json({ connected: !expired });
+  }
 }

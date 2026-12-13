@@ -6,65 +6,30 @@ import rules from "@/data/rules.json";
 
 type Flight = (typeof flights)[number];
 
-export const toolDefinitions: Anthropic.Tool[] = [
-  {
-    name: "get_itinerary",
-    description:
-      "Returns the traveller's booked flights. Use it to see which other flights are connected to the cancelled one.",
-    input_schema: { type: "object", properties: {}, required: [] },
-  },
-  {
-    name: "search_alternatives",
-    description:
-      "Finds alternative flights or trains. Provide the origin and destination airport or city codes. Returns options with times, stops, distance and notes.",
-    input_schema: {
-      type: "object",
-      properties: {
-        from: { type: "string", description: "Origin code, for example DEL" },
-        to: { type: "string", description: "Destination code, for example LHR" },
-      },
-      required: ["from", "to"],
+export const noticeTool: Anthropic.Tool = {
+  name: "record_notice",
+  description: "Record the details of the cancelled flight.",
+  input_schema: {
+    type: "object",
+    properties: {
+      airline: { type: "string" },
+      flight: { type: "string", description: "Flight number, for example AU112" },
+      from: { type: "string", description: "Origin IATA airport code" },
+      to: { type: "string", description: "Destination IATA airport code" },
+      date: { type: "string", description: "Departure date, YYYY-MM-DD" },
+      departure_time: { type: "string", description: "Scheduled departure, HH:MM" },
+      booking_ref: { type: "string" },
+      reason: { type: "string", description: "Reason given, in a few words" },
+      notice_days: { type: "number", description: "Days between the notice and departure, 0 if unclear" },
     },
+    required: [],
   },
-  {
-    name: "check_knock_on",
-    description:
-      "Given a cancelled flight number, lists the other booked flights that are affected, for example a connecting flight that can no longer be made.",
-    input_schema: {
-      type: "object",
-      properties: { cancelled_flight: { type: "string", description: "For example AU112" } },
-      required: ["cancelled_flight"],
-    },
-  },
-  {
-    name: "carbon_compare",
-    description:
-      "Returns estimated kg CO2e per passenger for each option id, and which option is the lowest carbon.",
-    input_schema: {
-      type: "object",
-      properties: {
-        option_ids: { type: "array", items: { type: "string" }, description: "Option ids such as ALT1" },
-      },
-      required: ["option_ids"],
-    },
-  },
-  {
-    name: "calculate_compensation",
-    description:
-      "Looks up the flat compensation band for a cancelled flight by distance and returns the amount in EUR plus the conditions that apply.",
-    input_schema: {
-      type: "object",
-      properties: {
-        distance_km: { type: "number" },
-        notice_days: { type: "number", description: "Days of notice given before departure, 0 if none" },
-      },
-      required: ["distance_km", "notice_days"],
-    },
-  },
-  {
+};
+
+export const submitPlanTool: Anthropic.Tool = {
     name: "submit_plan",
     description:
-      "Call this once, last, with the final rescue plan. Every action must wait for the traveller to approve it. Do not call it until you have used the other tools.",
+      "Submit the rescue plan. Every action waits for the traveller to approve it.",
     input_schema: {
       type: "object",
       properties: {
@@ -94,8 +59,7 @@ export const toolDefinitions: Anthropic.Tool[] = [
       },
       required: ["summary", "affected", "actions"],
     },
-  },
-];
+  };
 
 export function runTool(name: string, input: Record<string, unknown>): unknown {
   switch (name) {

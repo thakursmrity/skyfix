@@ -158,3 +158,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
+
+.hero-card {
+  background: radial-gradient(120% 140% at 100% 0%, #c01f6b 0%, #4b2c6f 38%, #12304d 72%);
+}
+.bar { animation: grow 0.8s ease both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
