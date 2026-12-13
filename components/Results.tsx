@@ -8,6 +8,7 @@ import RouteChart from "@/components/RouteChart";
 import EmailPreview, { type Sent } from "@/components/EmailPreview";
 import CalendarCard from "@/components/CalendarCard";
 import Phone from "@/components/Phone";
+import CareCard, { emptyExpenses, expenseNote } from "@/components/CareCard";
 
 type Props = { plan: Plan; steps: TraceStep[]; connected: boolean; account: string; demoTo: string };
 
@@ -54,6 +55,7 @@ export default function Results({ plan, steps, connected, account, demoTo }: Pro
   const [claim, setClaim] = useState<Sent>();
   const [reminded, setReminded] = useState(false);
   const [today] = useState(() => Date.now());
+  const [expenses, setExpenses] = useState(emptyExpenses);
   const [chosenStep, setStep] = useState<Step>();
 
   const choice = main.find((o) => o.id === picked);
@@ -169,6 +171,7 @@ export default function Results({ plan, steps, connected, account, demoTo }: Pro
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
         <div className="min-w-0 space-y-3">
+          <CareCard covered={money?.coverage === "applies" || money?.coverage === "depends_on_airline"} value={expenses} onChange={setExpenses} locked={ok(claim)} />
           <div className="panel flex p-1" role="tablist" aria-label="Steps">
             {list.map((s, i) => (
               <button
@@ -223,7 +226,7 @@ export default function Results({ plan, steps, connected, account, demoTo }: Pro
 
           {claimAction && (
             <Section open={step === "claim"} next={after("claim")} title="Claim what you are owed" hint="Read the letter, edit it if you like, then send." done={ok(claim)}>
-              <EmailPreview from={from} to={to} subject={claimSubject} initial={claimAction.draft ?? claimAction.details} connected={connected} sent={claim} onSent={setClaim} />
+              <EmailPreview from={from} to={to} subject={claimSubject} initial={claimAction.draft ?? claimAction.details} extra={expenseNote(expenses)} connected={connected} sent={claim} onSent={setClaim} />
             </Section>
           )}
 
