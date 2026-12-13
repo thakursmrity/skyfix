@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Option, Plan, TraceStep } from "@/lib/agent";
 import { airport } from "@/lib/airports";
+import Impact from "@/components/Impact";
 
 type Props = { plan: Plan; steps: TraceStep[]; connected: boolean; demoTo: string };
 type Sent = { state: "sending" | "sent" | "copied" | "error" | "skipped"; note?: string };
@@ -99,12 +100,18 @@ export default function Results({ plan, steps, connected, demoTo }: Props) {
 
   return (
     <section className="mt-10 space-y-6" aria-label="Your rescue plan">
-      <div className="rounded-2xl bg-ink p-6 text-ticket sm:p-8">
+      <nav className="sticky top-2 z-10 flex flex-wrap justify-center gap-2 rounded-full border border-ink/10 bg-ticket/95 p-2 shadow-lg backdrop-blur" aria-label="Sections">
+        {[["happened", "1. What happened"], ["carbon", "2. Carbon impact"], ["fix", "3. Fix your trip"], ["next", "4. What next"]].map(([id, name]) => (
+          <a key={id} href={`#${id}`} className="rounded-full px-4 py-1.5 text-sm font-bold hover:bg-ink hover:text-ticket">{name}</a>
+        ))}
+      </nav>
+
+      <div id="happened" className="scroll-mt-20 rounded-2xl bg-ink p-6 text-ticket sm:p-8">
         <p className="text-sm font-semibold uppercase tracking-wide opacity-70">In plain words</p>
         <p className="mt-2 max-w-[70ch] text-xl leading-relaxed">{plan.summary}</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <div className={card}>
           <p className="text-sm font-semibold opacity-60">What is affected</p>
           <p className="w-cond mt-1 text-4xl font-extrabold text-route">{1 + (trip?.connections.length ?? 0)} flight{trip?.connections.length ? "s" : ""}</p>
@@ -122,15 +129,13 @@ export default function Results({ plan, steps, connected, demoTo }: Props) {
             {(money?.coverage === "not_covered" || money?.coverage === "unknown") && "No fixed EU or UK amount for this route. Ask for a refund or new flight."}
           </p>
         </div>
-        <div className={card}>
-          <p className="text-sm font-semibold opacity-60">Carbon of your cancelled flight</p>
-          <p className="w-cond mt-1 text-4xl font-extrabold">{carbon?.original_kg ? `${carbon.original_kg.toLocaleString("en")} kg` : "Unknown"}</p>
-          <p className="mt-2 text-sm">
-            {carbon?.original_kg ? `CO2 per person, about like driving ${(Math.round(carbon.original_kg / 0.17 / 100) * 100).toLocaleString("en")} km. Rough estimate.` : "The route was not recognised."}
-          </p>
-        </div>
       </div>
 
+      <div id="carbon" className="scroll-mt-20">
+        {carbon?.original_kg ? <Impact originalKg={carbon.original_kg} options={main} picked={choice} /> : null}
+      </div>
+
+      <div id="fix" className="scroll-mt-20" />
       {main.length > 0 && (
         <div className={card}>
           <Heading n={1} title="Pick your new flight" hint="Tap one. The green bar is the cleanest choice." done={handled(rebook)} />
@@ -196,7 +201,7 @@ export default function Results({ plan, steps, connected, demoTo }: Props) {
         </div>
       )}
 
-      <div className={`${card} ${finished ? "border-confirm bg-confirm/10" : ""}`}>
+      <div id="next" className={`scroll-mt-20 ${card} ${finished ? "border-confirm bg-confirm/10" : ""}`}>
         <h2 className="w-cond text-3xl font-extrabold">{finished ? "You are all set" : "What happens next"}</h2>
         <ol className="mt-4 grid gap-4 sm:grid-cols-4">
           {[

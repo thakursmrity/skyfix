@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 
 const FILES: Record<string, string> = {
   email: "cancellation-email.txt",
-  whatsapp: "sample-whatsapp.txt",
+  real: "real-cancellation.txt",
 };
 
 export async function GET(req: Request) {

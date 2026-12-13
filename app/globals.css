@@ -166,3 +166,5 @@ body {
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .working { animation: working 1.2s ease-in-out infinite; }
 @keyframes working { 50% { transform: translateY(-3px); } }
+
+html { scroll-behavior: smooth; }

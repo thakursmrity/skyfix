@@ -1,0 +1,13 @@
+From: Skyfix Demo Travel Desk <desk@skyfix-demo.example>
+Subject: Your flight SG 5106 Dubai to Delhi has been cancelled
+
+Dear Traveller,
+
+Your SpiceJet flight SG 5106 from Dubai (DXB) to New Delhi (DEL), scheduled to depart on 2 December 2026 at 05:00, has been cancelled.
+
+Booking reference: DEMO5106
+Passenger: A. Traveller
+
+You may ask for a refund or another flight.
+
+This is a demo message from Skyfix about a publicly reported cancellation. The booking is made up.
