@@ -2,7 +2,14 @@ import { cookies } from "next/headers";
 
 export const TOKEN_COOKIE = "skyfix_gmail_token";
 export const STATE_COOKIE = "skyfix_oauth_state";
-export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+// Read to find the airline email, send for the requests the traveller approves.
+export const GMAIL_SCOPE =
+  "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send";
+
+/** Requests only ever go to a demo inbox, never to a real airline. */
+export function demoInbox(account: string): string {
+  return process.env.DEMO_AIRLINE_EMAIL ?? account.replace("@", "+skyfix-airline@");
+}
 
 export function appOrigin(req: Request): string {
   return process.env.APP_URL ?? new URL(req.url).origin;
@@ -19,7 +26,7 @@ export async function getToken(): Promise<string | null> {
 
 export const SEARCH_QUERY =
   "(cancelled OR canceled OR cancellation OR disrupted OR disruption OR rescheduled) " +
-  "(flight OR PNR OR airline) newer_than:90d";
+  "(flight OR PNR OR airline) newer_than:90d -subject:\"Skyfix demo\"";
 
 export async function gmailFetch(token: string, path: string) {
   const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, {
