@@ -9,12 +9,12 @@ import { airport, type Airport } from "@/lib/airports";
 const topology = land110 as unknown as Topology<{ land: GeometryCollection }>;
 const LAND = feature(topology, topology.objects.land);
 type Leg = { from: string; to: string };
-type Props = { from?: string; to?: string; connections: Leg[]; vias: string[]; stage: number; compact?: boolean };
+type Props = { from?: string; to?: string; connections: Leg[]; vias: string[]; stage: number; compact?: boolean; wide?: boolean; picked?: boolean };
 
-export default function RouteChart({ from, to, connections, vias, stage, compact }: Props) {
+export default function RouteChart({ from, to, connections, vias, stage, compact, wide, picked }: Props) {
   // A narrow drawing keeps the labels readable in a side column.
   const W = compact ? 420 : 900;
-  const H = compact ? 340 : 440;
+  const H = compact ? 340 : wide ? 320 : 440;
   const pad = compact ? 55 : 110;
   const a = airport(from);
   const b = airport(to);
@@ -36,6 +36,8 @@ export default function RouteChart({ from, to, connections, vias, stage, compact
     <div className="overflow-hidden rounded-lg bg-[#f7f9fc]">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Map of the cancelled flight from ${a.city} to ${b.city}`} className="block h-auto w-full">
         <path d={path(LAND) ?? ""} fill="#dde3ec" stroke="#c3cddb" strokeWidth="0.8" />
+        {/* A chosen trip with no stop is a wide band under the cancelled line, so both stay visible. */}
+        {picked && !via.length && <path d={main} fill="none" stroke="#1f55d6" strokeOpacity="0.35" strokeWidth="11" strokeLinecap="round" pathLength={1} className="draw" />}
         <path d={main} fill="none" stroke="#c2303d" strokeWidth="3" strokeDasharray="4 8" strokeLinecap="round" />
         {onward.map(([p, q]) => (
           <path key={p.code + q.code} d={arc(p, q)} fill="none" stroke="#a86a0a" strokeWidth="3" strokeDasharray="7 6" />

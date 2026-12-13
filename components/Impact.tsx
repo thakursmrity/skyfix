@@ -28,7 +28,7 @@ export default function Impact({ originalKg, options, picked }: { originalKg: nu
             </div>
             <div className="mt-1 h-2 rounded-full bg-paper">
               <div
-                className={`bar h-full rounded-full ${r.id === "original" ? "bg-route" : r.id === picked?.id ? "bg-confirm" : "bg-[#9fb0c8]"}`}
+                className={`bar h-full rounded-full ${r.id === "original" ? "bg-route" : r.id === picked?.id ? (diff > 0 ? "bg-caution" : "bg-confirm") : "bg-[#9fb0c8]"}`}
                 style={{ width: `${(r.kg / max) * 100}%` }}
               />
             </div>

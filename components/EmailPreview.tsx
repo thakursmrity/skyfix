@@ -17,6 +17,7 @@ type Props = {
 export default function EmailPreview({ from, to, subject, initial, connected, sent, onSent }: Props) {
   const [text, setText] = useState(initial);
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
   const done = sent?.state === "sent" || sent?.state === "demo";
   const time = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -48,6 +49,7 @@ export default function EmailPreview({ from, to, subject, initial, connected, se
         <dt className="text-muted">Subject</dt>
         <dd className="font-semibold">{connected ? `[Skyfix demo] ${subject}` : subject}</dd>
       </dl>
+      {open ? (
       <textarea
         aria-label={`Message: ${subject}`}
         value={text}
@@ -56,12 +58,17 @@ export default function EmailPreview({ from, to, subject, initial, connected, se
         rows={Math.min(14, text.split("\n").length + 3)}
         className="block w-full resize-y bg-white px-4 py-3 text-sm leading-relaxed"
       />
+      ) : (
+        <p className="line-clamp-3 whitespace-pre-line px-4 pt-3 text-sm leading-relaxed">{text.replace(/\n{2,}/g, "\n")}</p>
+      )}
+      <button className="px-4 py-2 text-sm font-semibold text-airway" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {open ? "Show less" : done ? "Show full message" : "Show full message and edit"}
+      </button>
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
         <button className="btn btn-primary" onClick={send} disabled={done || sent?.state === "sending"}>
           {done ? "Sent" : sent?.state === "sending" ? "Sending" : connected ? "Send email" : "Send in demo mode"}
         </button>
         <button className="btn btn-secondary" onClick={copy}>{copied ? "Copied" : "Copy text"}</button>
-        {!done && <span className="text-xs text-muted">You can edit the message before sending.</span>}
         {sent?.note && (
           <p className={`w-full text-sm font-medium ${sent.state === "error" ? "text-route" : "text-confirm"}`} role="status">{sent.note}</p>
         )}
