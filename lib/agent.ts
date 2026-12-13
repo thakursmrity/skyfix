@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { runTool, submitPlanTool, noticeTool } from "@/lib/tools";
 import { airport, distanceKm } from "@/lib/airports";
+import { estimateRoutes, kgForKm } from "@/lib/routes";
 import { buildIcs } from "@/lib/ics";
 
 export type PlanAction = {
@@ -31,7 +32,8 @@ export type Notice = {
 
 export type Option = {
   id: string; airline: string; flight: string; from: string; to: string; via?: string;
-  departs: string; arrives: string; stops: number; mode: string; notes: string; kg_co2e?: number;
+  departs?: string; arrives?: string; stops: number; mode: string; notes: string; kg_co2e?: number;
+  distance_km: number; hours?: number; estimate?: boolean;
 };
 
 export type Compensation = { coverage: "applies" | "depends_on_airline" | "not_covered" | "unknown"; amount_eur?: number; distance_km?: number };
@@ -40,13 +42,14 @@ export type TraceStep =
   | { tool: "read_notice"; notice: Notice }
   | { tool: "check_trip"; matched: boolean; connections: { flight: string; from: string; to: string }[] }
   | { tool: "search_flights"; options: Option[] }
-  | { tool: "compare_carbon"; options: Option[]; lowest?: string }
+  | { tool: "compare_carbon"; options: Option[]; lowest?: string; original_kg?: number }
   | { tool: "check_compensation"; compensation: Compensation }
   | { tool: "write_plan" };
 
 const WRITER = `You are Skyfix, helping a traveller after a flight cancellation. The facts below were gathered by Skyfix tools from the airline message and demo data.
 Call submit_plan once.
-- summary: two short plain sentences.
+- summary: two short sentences a first time flyer would understand. No jargon, codes only next to city names.
+- Options marked estimate are routing ideas, not real flights: never call them booked or available seats.
 - affected: up to three very short lines.
 - actions: a rebook action for the cancelled route only if options are listed (balance arrival time and carbon), a rebook action for an affected connection only if options are listed, one claim action with a short polite letter (under 150 words) in draft, and one reminder about 14 days from today.
 - details: one short sentence each.
@@ -116,14 +119,21 @@ export async function runAgent(
     return Array.isArray(r) ? (r as Option[]) : [];
   };
   const found = [...search(notice.from, notice.to), ...connections.flatMap((c) => search(c.from, c.to))];
-  step({ tool: "search_flights", options: found });
+  // With no demo flights for this route, show routing estimates so the choice and carbon are still visible.
+  const listed = found.some((o) => o.from === notice.from?.toUpperCase() && o.to === notice.to?.toUpperCase());
+  const all = listed ? found : [...estimateRoutes(notice.from, notice.to), ...found];
+  step({ tool: "search_flights", options: all });
 
   const carbon = runTool("carbon_compare", { option_ids: found.map((o) => o.id) }) as {
     options: { id: string; kg_co2e: number }[];
     lowest_carbon_id: string | null;
   };
-  const options = found.map((o) => ({ ...o, kg_co2e: carbon.options.find((c) => c.id === o.id)?.kg_co2e }));
-  step({ tool: "compare_carbon", options, lowest: carbon.lowest_carbon_id ?? undefined });
+  const options = all.map((o) => ({ ...o, kg_co2e: o.kg_co2e ?? carbon.options.find((c) => c.id === o.id)?.kg_co2e }));
+  const lowest = [...options].sort((a, b) => (a.kg_co2e ?? 0) - (b.kg_co2e ?? 0)).find((o) => o.to === notice.to?.toUpperCase())?.id;
+  const from = airport(notice.from);
+  const to = airport(notice.to);
+  const original_kg = from && to ? kgForKm(distanceKm(from, to)) : undefined;
+  step({ tool: "compare_carbon", options, lowest, original_kg });
 
   // A booked flight on an EU or UK airline is covered even when it lands there from outside.
   const euCarrier = matched && /\b(UK|EU) carrier\b/.test((trip.cancelled as { airline?: string }).airline ?? "");
@@ -137,7 +147,7 @@ export async function runAgent(
     effort: "low",
     system: WRITER,
     tool: submitPlanTool,
-    content: JSON.stringify({ today, message: email.slice(0, 3000), notice, affected_connections: connections, options, lowest_carbon_id: carbon.lowest_carbon_id, compensation }),
+    content: JSON.stringify({ today, message: email.slice(0, 3000), notice, affected_connections: connections, options, lowest_carbon_id: lowest, compensation }),
   })) as Plan;
 
   plan.affected ??= [];

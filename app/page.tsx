@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Plan, PlanAction, TraceStep } from "@/lib/agent";
+import type { Plan, TraceStep } from "@/lib/agent";
 import RouteChart from "@/components/RouteChart";
 import AgentTimeline from "@/components/AgentTimeline";
-import { guessRoute } from "@/lib/airports";
-import PlanView, { type Decision, type LogEntry } from "@/components/PlanView";
+import { airport, guessRoute } from "@/lib/airports";
+import Results from "@/components/Results";
 
 type Tab = "paste" | "gmail" | "whatsapp";
 type Match = { id: string; from: string; subject: string; date: string };
@@ -22,13 +22,12 @@ export default function Home() {
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [account, setAccount] = useState("");
+  const [demoTo, setDemoTo] = useState("");
   const [alerts, setAlerts] = useState<Match[]>([]);
   const [toast, setToast] = useState<Match | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
   const [permission, setPermission] = useState("default");
   const [checkedAt, setCheckedAt] = useState("");
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
-  const [log, setLog] = useState<LogEntry[]>([]);
   const [tab, setTab] = useState<Tab>("paste");
   const [connected, setConnected] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -36,7 +35,6 @@ export default function Home() {
   const [gmailNote, setGmailNote] = useState("");
   const busy = useRef(false);
   const open = useRef<(id: string) => void>(() => {});
-  const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/gmail/status")
@@ -44,6 +42,7 @@ export default function Home() {
       .then((d) => {
         setConnected(d.connected);
         setAccount(d.email ?? "");
+        setDemoTo(d.demoTo ?? "");
       })
       .catch(() => {});
     if ("Notification" in window) setPermission(Notification.permission);
@@ -120,10 +119,6 @@ export default function Home() {
     };
   }, [connected, watch]);
 
-  useEffect(() => {
-    if (plan) resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [plan]);
-
   async function loadDemo(type: "email" | "whatsapp") {
     const res = await fetch(`/api/demo-email?type=${type}`);
     const data = await res.json();
@@ -132,13 +127,12 @@ export default function Home() {
 
   async function rescue(text: string = email) {
     if (busy.current) return;
+    setError("");
     busy.current = true;
     setEmail(text);
     setLoading(true);
     setError("");
     setPlan(null);
-    setDecisions({});
-    setLog([]);
     setSteps([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
     try {
@@ -226,21 +220,6 @@ export default function Home() {
     setGmailNote("Gmail disconnected.");
   }
 
-  function decide(a: PlanAction, decision: Decision) {
-    setDecisions((d) => ({ ...d, [a.id]: decision }));
-    setLog((l) => [...l, { id: a.id, title: a.title, decision, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
-  }
-
-  function downloadIcs(a: PlanAction) {
-    if (!a.ics) return;
-    const url = URL.createObjectURL(new Blob([a.ics], { type: "text/calendar" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "skyfix-reminder.ics";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
   const found = (tool: TraceStep["tool"]) => steps.find((x) => x.tool === tool);
   const read = found("read_notice") as Extract<TraceStep, { tool: "read_notice" }> | undefined;
   const trip = found("check_trip") as Extract<TraceStep, { tool: "check_trip" }> | undefined;
@@ -313,24 +292,37 @@ export default function Home() {
         </div>
       )}
 
-      <section className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-7">
-          {active ? (
-            <>
-              <h1 className="w-cond text-4xl font-extrabold tracking-tight sm:text-5xl">
-                {route.from && route.to ? `${route.from} to ${route.to} is cancelled` : "Your flight is cancelled"}
+      {active && (
+        <section className="mt-8">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold uppercase tracking-wide text-route">{loading ? "Skyfix is working on it" : "Your rescue plan is ready"}</p>
+              <h1 className="w-cond text-4xl font-extrabold tracking-tight sm:text-6xl">
+                {route.from && route.to ? `${airport(route.from)?.city ?? route.from} to ${airport(route.to)?.city ?? route.to} is cancelled` : "Your flight is cancelled"}
               </h1>
-              <div className="mt-5">
-                <RouteChart
-                  from={route.from}
-                  to={route.to}
-                  connections={trip?.connections ?? []}
-                  vias={(flights?.options ?? []).flatMap((o) => (o.via ? [o.via] : []))}
-                  stage={steps.length}
-                />
-              </div>
-            </>
-          ) : (
+            </div>
+            {!loading && (
+              <button onClick={() => { setPlan(null); setSteps([]); }} className="rounded-full border border-ink/30 bg-ticket px-4 py-2 text-sm font-semibold">
+                Rescue another flight
+              </button>
+            )}
+          </div>
+          <AgentTimeline steps={steps} running={loading} />
+          <div className="mx-auto mt-5 max-w-4xl">
+            <RouteChart
+              from={route.from}
+              to={route.to}
+              connections={trip?.connections ?? []}
+              vias={(flights?.options ?? []).flatMap((o) => (o.via ? [o.via] : []))}
+              stage={steps.length}
+            />
+          </div>
+          {plan && <Results plan={plan} steps={steps} connected={connected} demoTo={demoTo} />}
+        </section>
+      )}
+
+      <section className={active ? "hidden" : "mt-8 grid gap-8 lg:grid-cols-12 lg:items-start"}>
+        <div className="lg:col-span-7">
             <div className="hero-card rounded-2xl p-8 text-ticket sm:p-10">
               <h1 className="w-cond max-w-[14ch] text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">Flight cancelled. Now what?</h1>
               <p className="mt-5 max-w-[46ch] text-lg leading-relaxed opacity-90">
@@ -345,20 +337,9 @@ export default function Home() {
                 ))}
               </ol>
             </div>
-          )}
         </div>
 
         <div className="lg:col-span-5">
-          {active ? (
-            <>
-              <AgentTimeline steps={steps} running={loading} />
-              {!loading && (
-                <button onClick={() => { setPlan(null); setSteps([]); }} className="mt-3 text-sm font-semibold underline underline-offset-2">
-                  Rescue another flight
-                </button>
-              )}
-            </>
-          ) : (
             <div className="rounded-md border border-ink/25 bg-ticket">
               <div className="flex border-b border-ink/15" role="tablist">
                 {([["paste", "Paste"], ["gmail", "Gmail"], ["whatsapp", "WhatsApp"]] as [Tab, string][]).map(([id, name]) => (
@@ -400,7 +381,7 @@ export default function Home() {
                   (!connected ? (
                     <div>
                       <p className="leading-relaxed">
-                        Skyfix searches only for airline flight disruption emails and shows you the match. It reads an email only after you pick it. Access is read-only and you can disconnect anytime.
+                        Skyfix searches only for airline flight disruption emails and shows you the match. It reads an email only after you pick it. It sends an email only when you approve it, to a demo airline inbox. You can disconnect anytime.
                       </p>
                       <a href="/api/auth/google" className={`${primary} mt-4 block text-center`}>Connect Gmail</a>
                       <p className="mt-3 text-sm opacity-70">Gmail is in test mode, so only approved accounts can connect. Anyone else can use Paste.</p>
@@ -449,13 +430,9 @@ export default function Home() {
                 {error && <p className="mt-3 rounded-md bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
               </div>
             </div>
-          )}
         </div>
       </section>
 
-      <div ref={resultsRef} className="scroll-mt-6">
-        {plan && <PlanView plan={plan} decisions={decisions} log={log} onDecide={decide} onDownload={downloadIcs} />}
-      </div>
     </main>
   );
 }

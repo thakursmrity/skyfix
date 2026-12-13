@@ -31,7 +31,9 @@ Open http://localhost:3000 and click Connect Gmail. Gmail needs `GOOGLE_CLIENT_I
 
 Alerts: while Gmail is connected and the tab is open, Skyfix checks every 30 seconds for new cancellation emails (subject rules only, no model tokens) and shows a notification.
 
-Privacy: read-only scope, a narrow search, the user confirms the match, the token lives in a short-lived httpOnly cookie, nothing is stored, and Disconnect revokes access.
+Sending: after you approve, Skyfix emails the request to a demo airline inbox (DEMO_AIRLINE_EMAIL, or your own address with +skyfix-airline). It never contacts a real airline.
+
+Privacy: read and send scopes, a narrow search, the user confirms the match, the token lives in a short-lived httpOnly cookie, nothing is stored, and Disconnect revokes access.
 
 ## WhatsApp setup (Twilio sandbox)
 
