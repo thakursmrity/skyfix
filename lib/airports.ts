@@ -1,4 +1,4 @@
-// Major airports: [latitude, longitude, city, region]. "eu" covers EU and UK style compensation.
+// Major airports: [latitude, longitude, city, region]. "eu" covers EU261 and UK261 countries, Switzerland included.
 export type Airport = { code: string; lat: number; lon: number; city: string; eu: boolean };
 
 const RAW: Record<string, [number, number, string, 0 | 1]> = {
@@ -16,7 +16,7 @@ const RAW: Record<string, [number, number, string, 0 | 1]> = {
   MAD: [40.47, -3.56, "Madrid", 1], BCN: [41.3, 2.08, "Barcelona", 1], FCO: [41.8, 12.25, "Rome", 1],
   MXP: [45.63, 8.72, "Milan", 1], VIE: [48.11, 16.57, "Vienna", 1], CPH: [55.62, 12.66, "Copenhagen", 1],
   ARN: [59.65, 17.92, "Stockholm", 1], HEL: [60.32, 24.96, "Helsinki", 1], LIS: [38.77, -9.13, "Lisbon", 1],
-  ATH: [37.94, 23.94, "Athens", 1], WAW: [52.17, 20.97, "Warsaw", 1], ZRH: [47.46, 8.55, "Zurich", 0],
+  ATH: [37.94, 23.94, "Athens", 1], WAW: [52.17, 20.97, "Warsaw", 1], ZRH: [47.46, 8.55, "Zurich", 1],
   IST: [41.26, 28.74, "Istanbul", 0], CAI: [30.12, 31.41, "Cairo", 0], JNB: [-26.14, 28.25, "Johannesburg", 0],
   NBO: [-1.32, 36.93, "Nairobi", 0], JFK: [40.64, -73.78, "New York", 0], EWR: [40.69, -74.17, "Newark", 0],
   BOS: [42.37, -71.01, "Boston", 0], ORD: [41.97, -87.9, "Chicago", 0], SFO: [37.62, -122.38, "San Francisco", 0],

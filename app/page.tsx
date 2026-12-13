@@ -7,11 +7,17 @@ import AgentTimeline from "@/components/AgentTimeline";
 import { airport, guessRoute } from "@/lib/airports";
 import Results from "@/components/Results";
 import Know from "@/components/Know";
+import Phone from "@/components/Phone";
 
-type Tab = "gmail" | "paste";
+type View = "home" | "trip" | "alerts" | "guide";
 type Match = { id: string; from: string; subject: string; date: string };
 
-const primary = "rounded-md bg-ink px-5 py-2.5 font-semibold text-ticket hover:bg-[#1c4670] disabled:opacity-50";
+const NAV: [View, string, string][] = [
+  ["home", "Home", "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"],
+  ["trip", "My trip", "M2 16l20-7-8 12-3-5-9 0zM11 16l11-7"],
+  ["alerts", "Alerts", "M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0"],
+  ["guide", "Know your rights", "M4 5a2 2 0 012-2h13v18H6a2 2 0 01-2-2V5zM4 19a2 2 0 012-2h13"],
+];
 
 export default function Home() {
   const [email, setEmail] = useState("");
@@ -23,10 +29,10 @@ export default function Home() {
   const [demoTo, setDemoTo] = useState("");
   const [alerts, setAlerts] = useState<Match[]>([]);
   const [toast, setToast] = useState<Match | null>(null);
-  const [bellOpen, setBellOpen] = useState(false);
+  const [view, setView] = useState<View>("home");
+  const [run, setRun] = useState(0);
   const [permission, setPermission] = useState("default");
   const [checkedAt, setCheckedAt] = useState("");
-  const [tab, setTab] = useState<Tab>("gmail");
   const [connected, setConnected] = useState(false);
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -50,7 +56,6 @@ export default function Home() {
     const params = new URLSearchParams(window.location.search);
     const flag = params.get("gmail");
     if (flag === "error") setGmailNote("Gmail did not connect. Try connecting again.");
-    if (flag) setTab("gmail");
     const openId = params.get("open");
     if (openId) open.current(openId);
     if (flag || openId) window.history.replaceState(null, "", "/");
@@ -120,6 +125,9 @@ export default function Home() {
     setError("");
     setPlan(null);
     setSteps([]);
+    setToast(null);
+    setRun((n) => n + 1);
+    setView("trip");
     window.scrollTo({ top: 0, behavior: "smooth" });
     try {
       const res = await fetch("/api/agent", {
@@ -181,11 +189,11 @@ export default function Home() {
   async function useEmail(id: string) {
     setGmailNote("");
     setToast(null);
-    setBellOpen(false);
-    setTab("gmail");
+    setView("home");
     const res = await fetch(`/api/gmail/message?id=${id}`);
     const data = await res.json();
     if (!res.ok) return setGmailNote(data.error ?? "That email could not be read.");
+    setMatches(null);
     setEmail(data.email);
     await rescue(data.email);
   }
@@ -212,205 +220,193 @@ export default function Home() {
   const flights = found("search_flights") as Extract<TraceStep, { tool: "search_flights" }> | undefined;
   const guess = steps.length || loading ? guessRoute(email) : {};
   const route = { from: read?.notice.from ?? guess.from, to: read?.notice.to ?? guess.to };
-  const active = loading || Boolean(plan);
+
+  const icon = (d: string) => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+
+  const nav = (mobile: boolean) =>
+    NAV.map(([id, name, d]) => (
+      <button
+        key={id}
+        onClick={() => { setView(id); window.scrollTo({ top: 0 }); }}
+        aria-current={view === id ? "page" : undefined}
+        className={
+          mobile
+            ? `flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-semibold ${view === id ? "text-airway" : "text-muted"}`
+            : `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold ${view === id ? "bg-white/15 text-white" : "text-white/65 hover:bg-white/10"}`
+        }
+      >
+        {icon(d)}
+        <span>{name}</span>
+        {id === "alerts" && alerts.length > 0 && <span className="rounded-full bg-route px-1.5 text-[11px] text-white">{alerts.length}</span>}
+      </button>
+    ));
+
+  const matchList = (list: Match[]) => (
+    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
+      {list.map((m) => (
+        <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{m.subject}</p>
+            <p className="truncate text-xs text-muted">{m.from}</p>
+          </div>
+          <button onClick={() => useEmail(m.id)} className="btn btn-secondary">Start rescue</button>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-28 pt-8 sm:px-8">
-      <header className="flex items-center justify-between gap-3">
-        <span className="w-cond text-3xl font-extrabold tracking-tight">Skyfix</span>
+    <div className="min-h-screen lg:pl-60">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col bg-night p-4 text-white lg:flex">
+        <button onClick={() => setView("home")} className="px-3 py-2 text-left text-xl font-bold">Skyfix</button>
+        <nav className="mt-4 space-y-1">{nav(false)}</nav>
+        <p className="mt-auto px-3 text-xs leading-relaxed text-white/55">
+          AI agents can use Skyfix tools through{" "}
+          <a href="/api/mcp" target="_blank" rel="noopener noreferrer" className="underline">MCP</a>.
+        </p>
+      </aside>
+
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-white px-4 sm:px-8">
+        <button onClick={() => setView("home")} className="text-lg font-bold lg:hidden">Skyfix</button>
+        <p className="hidden text-sm font-semibold lg:block">{NAV.find((n) => n[0] === view)?.[1]}</p>
         {connected ? (
-          <div className="relative flex items-center gap-2">
-            <button
-              onClick={() => setBellOpen((o) => !o)}
-              aria-label={`Alerts, ${alerts.length}`}
-              className="relative rounded-full border border-ink/20 bg-ticket p-2.5"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0" />
-              </svg>
-              {alerts.length > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-route px-1.5 text-xs font-bold text-ticket">{alerts.length}</span>}
-            </button>
-            <div className="flex items-center gap-2 rounded-full border border-ink/20 bg-ticket py-1.5 pl-1.5 pr-3">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-ink font-bold uppercase text-ticket">{(account || "?")[0]}</span>
-              <span className="leading-tight">
-                <span className="block max-w-[14rem] truncate text-sm font-semibold">{account || "Gmail connected"}</span>
-                <button onClick={disconnect} className="block text-xs underline underline-offset-2">Disconnect</button>
-              </span>
-            </div>
-            {bellOpen && (
-              <div className="absolute right-0 top-14 z-20 w-80 rounded-xl border border-ink/20 bg-ticket p-3 shadow-xl">
-                <p className="font-bold">Flight alerts</p>
-                <p className="text-xs opacity-60">{checkedAt ? `Last checked ${checkedAt}` : "Checking"}. Keep this tab open.</p>
-                {alerts.length === 0 && <p className="mt-2 text-sm">No cancellation emails yet.</p>}
-                <ul className="mt-2 max-h-72 space-y-1 overflow-auto">
-                  {alerts.map((m) => (
-                    <li key={m.id}>
-                      <button onClick={() => useEmail(m.id)} className="w-full rounded-md p-2 text-left text-sm font-semibold hover:bg-ink/5">{m.subject}</button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-airway text-sm font-bold uppercase text-white">{(account || "?")[0]}</span>
+            <span className="hidden max-w-[16rem] truncate text-sm font-medium sm:block">{account || "Gmail connected"}</span>
+            <button onClick={disconnect} className="btn btn-secondary">Disconnect</button>
           </div>
         ) : (
-          <a href="/api/auth/google" className="rounded-full border border-ink/30 bg-ticket px-4 py-2 text-sm font-semibold">Connect Gmail for alerts</a>
+          <a href="/api/auth/google" className="btn btn-secondary">Connect Gmail</a>
         )}
       </header>
 
-      {connected && permission === "default" && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-route/40 bg-route/10 p-4">
-          <p className="font-semibold">Get a notification the moment a cancellation email arrives.</p>
-          <button onClick={turnOnAlerts} className={primary}>Turn on notifications</button>
-        </div>
-      )}
-      {connected && permission === "denied" && (
-        <p className="mt-5 rounded-xl bg-caution/15 p-3 text-sm">Notifications are blocked for this site. Allow them in your browser&apos;s site settings. Alerts still show here.</p>
-      )}
-
       {toast && (
-        <div className="fixed bottom-5 right-5 z-30 w-[min(22rem,90vw)] rounded-xl border-2 border-route bg-ticket p-4 shadow-2xl" role="alert">
+        <div className="panel fixed right-4 top-16 z-30 w-[min(22rem,92vw)] p-4 shadow-xl" role="alert">
           <p className="text-sm font-bold text-route">Flight cancellation found</p>
-          <p className="mt-1 font-semibold">{toast.subject}</p>
+          <p className="mt-1 text-sm font-semibold">{toast.subject}</p>
           <div className="mt-3 flex gap-2">
-            <button onClick={() => useEmail(toast.id)} className={primary}>Start rescue</button>
-            <button onClick={() => setToast(null)} className="px-3 font-medium">Later</button>
+            <button onClick={() => useEmail(toast.id)} className="btn btn-primary">Start rescue</button>
+            <button onClick={() => setToast(null)} className="btn btn-secondary">Later</button>
           </div>
         </div>
       )}
 
-      {active && (
-        <section className="mt-8">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-8 lg:pb-12">
+        <div className={view === "home" ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start" : "hidden"}>
+          <div className="min-w-0 space-y-5">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wide text-route">{loading ? "Skyfix is working on it" : "Your rescue plan is ready"}</p>
-              <h1 className="w-cond text-4xl font-extrabold tracking-tight sm:text-6xl">
-                {route.from && route.to ? `${airport(route.from)?.city ?? route.from} to ${airport(route.to)?.city ?? route.to} is cancelled` : "Your flight is cancelled"}
-              </h1>
+              <h1 className="text-3xl font-bold tracking-tight">Flight cancelled? Sort it in one place.</h1>
+              <p className="mt-2 max-w-[62ch] text-muted">Add the airline&apos;s notice. Skyfix finds other ways to travel, shows the carbon cost, checks what you are owed and writes the emails.</p>
             </div>
-            {!loading && (
-              <button onClick={() => { setPlan(null); setSteps([]); }} className="rounded-full border border-ink/30 bg-ticket px-4 py-2 text-sm font-semibold">
-                Rescue another flight
+
+            <section className="panel p-5" aria-label="Add your cancellation notice">
+              <label htmlFor="msg" className="font-bold">Your cancellation notice</label>
+              <textarea
+                id="msg"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                rows={7}
+                placeholder="Paste the email or message from your airline"
+                className="mt-3 w-full rounded-lg border border-line bg-white p-3 text-sm leading-relaxed"
+              />
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button onClick={() => rescue()} disabled={!email.trim() || loading} className="btn btn-primary">Check this flight</button>
+                {connected ? (
+                  <button onClick={findEmails} disabled={searching} className="btn btn-secondary">{searching ? "Searching your inbox" : "Find it in Gmail"}</button>
+                ) : (
+                  <a href="/api/auth/google" className="btn btn-secondary">Import from Gmail</a>
+                )}
+              </div>
+              {matches && matches.length > 0 && <div className="mt-4">{matchList(matches)}</div>}
+              {gmailNote && <p className="mt-3 text-sm">{gmailNote}</p>}
+              {error && <p className="mt-3 rounded-lg bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
+
+              <div className="mt-5 border-t border-line pt-4">
+                <p className="text-sm font-semibold">No notice at hand? Try a sample. No sign in needed.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button onClick={() => loadDemo("real")} className="btn btn-secondary">BA713 Zurich to London</button>
+                  <button onClick={() => loadDemo("email")} className="btn btn-secondary">Delhi to London with a connection</button>
+                </div>
+                <p className="mt-2 text-xs text-muted">
+                  BA713 on 7 December 2026 is <a className="underline" href="https://www.klaimly.co.uk/flights/ba713-zrh-lhr-2026-12-07" target="_blank" rel="noopener noreferrer">listed as cancelled</a>. The message and booking are made up for this demo. Gmail sign in works only for approved test accounts.
+                </p>
+              </div>
+            </section>
+
+            {plan && (
+              <button onClick={() => setView("trip")} className="panel flex w-full items-center justify-between gap-3 p-4 text-left">
+                <span>
+                  <span className="block text-xs text-muted">Current trip</span>
+                  <span className="font-semibold">{airport(route.from)?.city ?? route.from} to {airport(route.to)?.city ?? route.to}</span>
+                </span>
+                <span className="btn btn-secondary">Open plan</span>
               </button>
             )}
           </div>
-          <AgentTimeline steps={steps} running={loading} />
-          <div className="mx-auto mt-5 max-w-4xl">
-            <RouteChart
-              from={route.from}
-              to={route.to}
-              connections={trip?.connections ?? []}
-              vias={(flights?.options ?? []).flatMap((o) => (o.via ? [o.via] : []))}
-              stage={steps.length}
-            />
-          </div>
-          {plan && <Results plan={plan} steps={steps} connected={connected} demoTo={demoTo} />}
-        </section>
-      )}
 
-      <section className={active ? "hidden" : "mt-8 grid gap-8 lg:grid-cols-12 lg:items-start"}>
-        <div className="lg:col-span-7">
-            <div className="hero-card rounded-2xl p-8 text-ticket sm:p-10">
-              <h1 className="w-cond max-w-[14ch] text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">Flight cancelled. Now what?</h1>
-              <p className="mt-5 max-w-[46ch] text-lg leading-relaxed opacity-90">
-                Skyfix spots the airline&apos;s email, maps what it breaks, and lines up a way out. You approve every step.
-              </p>
-              <ol className="mt-8 grid gap-3 sm:grid-cols-3">
-                {[["1. Spot", "Alerts you when the email lands"], ["2. Map", "Shows the route and what else is hit"], ["3. Fix", "New flights, carbon and your claim"]].map(([t, d]) => (
-                  <li key={t} className="rounded-xl bg-white/10 p-4">
-                    <p className="font-bold">{t}</p>
-                    <p className="mt-1 text-sm opacity-80">{d}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
+          <Phone
+            note="BA713 is cancelled. Tap to see your options."
+            title="Zurich to London"
+            status="Example alert"
+            rows={[
+              { label: "Other ways", value: "Flight or train" },
+              { label: "Claim", value: "Checked for you" },
+              { label: "Reminder", value: "One tap" },
+            ]}
+          />
         </div>
 
-        <div className="lg:col-span-5">
-            <div className="rounded-md border border-ink/25 bg-ticket">
-              <div className="flex border-b border-ink/15" role="tablist">
-                {([["gmail", "From Gmail"], ["paste", "Paste message"]] as [Tab, string][]).map(([id, name]) => (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={tab === id}
-                    onClick={() => setTab(id)}
-                    className={`flex-1 border-b-4 px-4 py-3 font-semibold ${tab === id ? "border-route" : "border-transparent opacity-60 hover:opacity-100"}`}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-5">
-                {tab === "paste" && (
-                  <div>
-                    <label htmlFor="msg" className="font-semibold">Airline email or message</label>
-                    <textarea
-                      id="msg"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      rows={8}
-                      placeholder="Paste it here"
-                      className="mt-2 w-full rounded-md border border-ink/25 bg-white p-3 text-sm leading-relaxed"
-                    />
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                      <button onClick={() => loadDemo("real")} className="font-semibold underline underline-offset-2">Real case: SG 5106 Dubai to Delhi</button>
-                      <button onClick={() => loadDemo("email")} className="font-semibold underline underline-offset-2">Sample with a connection</button>
-                    </div>
-                    <p className="mt-2 text-xs opacity-70">
-                      SG 5106 was reported cancelled on 2 December 2026 (
-                      <a className="underline" href="https://gulfnews.com/business/aviation/spicejet-crisis-deepens-indian-airports-issue-travel-alerts-dubai-flights-cancelled-1.500768811" target="_blank" rel="noopener noreferrer">Gulf News</a>
-                      ). The booking details are made up.
-                    </p>
-                    <button onClick={() => rescue()} disabled={!email.trim()} className={`${primary} mt-4 w-full`}>
-                      Rescue my trip
-                    </button>
-                  </div>
-                )}
-
-                {tab === "gmail" &&
-                  (!connected ? (
-                    <div>
-                      <p className="leading-relaxed">
-                        Skyfix searches only for airline flight disruption emails and shows you the match. It reads an email only after you pick it. It sends an email only when you approve it, to a demo airline inbox. You can disconnect anytime.
-                      </p>
-                      <a href="/api/auth/google" className={`${primary} mt-4 block text-center`}>Connect Gmail</a>
-                      <p className="mt-3 text-sm opacity-70">Gmail is in test mode, so only approved accounts can connect. Anyone else can use Paste.</p>
-                    </div>
-                  ) : (
-                    <div>
-                      <button onClick={findEmails} disabled={searching} className={`${primary} w-full`}>
-                        {searching ? "Searching your inbox" : "Find my cancellation email"}
-                      </button>
-                      {matches && matches.length > 0 && (
-                        <ul className="mt-4 space-y-2">
-                          {matches.map((m) => (
-                            <li key={m.id} className="flex items-center justify-between gap-3 rounded-md border border-ink/20 p-3 text-sm">
-                              <div className="min-w-0">
-                                <div className="truncate font-semibold">{m.subject}</div>
-                                <div className="truncate opacity-60">{m.from}</div>
-                              </div>
-                              <button onClick={() => useEmail(m.id)} className="shrink-0 rounded-md bg-ink px-3 py-1.5 font-semibold text-ticket">Use this email</button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-
-                {gmailNote && tab === "gmail" && <p className="mt-3 text-sm">{gmailNote}</p>}
-                {error && <p className="mt-3 rounded-md bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
+        {/* The trip stays mounted so approvals survive a visit to another screen. */}
+        <div className={view === "trip" ? "" : "hidden"}>
+          {plan ? (
+            <Results key={run} plan={plan} steps={steps} connected={connected} account={account} demoTo={demoTo} />
+          ) : loading ? (
+            <div className="space-y-5">
+              <h1 className="text-2xl font-bold">Working on your trip</h1>
+              <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+                <AgentTimeline steps={steps} running={loading} />
+                <div className="panel p-2">
+                  <RouteChart from={route.from} to={route.to} connections={trip?.connections ?? []} vias={(flights?.options ?? []).flatMap((o) => (o.via ? [o.via] : []))} stage={steps.length} />
+                </div>
               </div>
             </div>
+          ) : (
+            <div className="panel p-8 text-center">
+              <p className="font-bold">{error ? "That notice could not be checked" : "No trip yet"}</p>
+              <p className="mt-1 text-sm text-muted">{error || "Add a cancellation notice and your plan appears here."}</p>
+              <button onClick={() => setView("home")} className="btn btn-primary mt-4">Go to Home</button>
+            </div>
+          )}
         </div>
-      </section>
 
-      <Know />
+        {view === "alerts" && (
+          <section className="panel p-5">
+            <h1 className="text-lg font-bold">Flight alerts</h1>
+            {!connected ? (
+              <>
+                <p className="mt-1 text-sm text-muted">Connect Gmail and Skyfix tells you when a cancellation email arrives.</p>
+                <a href="/api/auth/google" className="btn btn-primary mt-4">Connect Gmail</a>
+                <p className="mt-2 text-xs text-muted">Skyfix searches only for flight disruption emails and sends only what you approve, to a demo inbox.</p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-muted">{checkedAt ? `Last checked ${checkedAt}` : "Checking"}. Keep this tab open.</p>
+                {permission === "default" && <button onClick={turnOnAlerts} className="btn btn-primary mt-3">Turn on notifications</button>}
+                {permission === "denied" && <p className="mt-3 text-sm text-caution">Notifications are blocked for this site. Allow them in your browser settings.</p>}
+                <div className="mt-4">{alerts.length ? matchList(alerts) : <p className="text-sm">No cancellation emails yet.</p>}</div>
+              </>
+            )}
+          </section>
+        )}
 
-      <footer className="mt-16 border-t border-ink/15 pt-4 text-sm opacity-70">
-        Skyfix is also an MCP server: AI agents can use its route, carbon, compensation and claim letter tools at{" "}
-        <a href="/api/mcp" target="_blank" rel="noopener noreferrer" className="font-semibold underline">/api/mcp</a>.
-      </footer>
-    </main>
+        {view === "guide" && <Know />}
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white lg:hidden">{nav(true)}</nav>
+    </div>
   );
 }

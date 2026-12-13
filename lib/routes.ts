@@ -37,5 +37,14 @@ export function estimateRoutes(from?: string, to?: string): Option[] {
     .filter((o) => o.distance_km < direct * 1.5)
     .sort((x, y) => x.distance_km - y.distance_km)
     .slice(0, 2);
-  return [build(), ...vias];
+  // Short European hops usually have a rail alternative with far lower emissions.
+  const rail: Option[] =
+    a.eu && b.eu && direct < 1000 && ![a.code, b.code].includes("DUB")
+      ? [{
+          id: "RAIL", airline: "Rail estimate", flight: "By train", from: a.code, to: b.code, stops: 1, mode: "train",
+          distance_km: Math.round(direct * 1.25), hours: Math.round((direct * 1.25) / 120 + 0.5),
+          kg_co2e: Math.round(direct * 1.25 * emissions.kg_per_km.train), estimate: true, notes: "Check rail times before you choose",
+        }]
+      : [];
+  return [build(), ...vias.slice(0, rail.length ? 1 : 2), ...rail];
 }

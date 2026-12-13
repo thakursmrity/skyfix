@@ -1,13 +1,13 @@
-From: Skyfix Demo Travel Desk <desk@skyfix-demo.example>
-Subject: Your flight SG 5106 Dubai to Delhi has been cancelled
+From: British Airways demo notice <notice@skyfix-demo.example>
+Subject: Your flight BA713 Zurich to London has been cancelled
 
 Dear Traveller,
 
-Your SpiceJet flight SG 5106 from Dubai (DXB) to New Delhi (DEL), scheduled to depart on 2 December 2026 at 05:00, has been cancelled.
+Your British Airways flight BA713 from Zurich (ZRH) to London Heathrow (LHR) on 7 December 2026, due to arrive at 14:15, has been cancelled.
 
-Booking reference: DEMO5106
+Booking reference: DEMO713
 Passenger: A. Traveller
 
-You may ask for a refund or another flight.
+You may ask for a refund or to be rebooked on another service.
 
-This is a demo message from Skyfix about a publicly reported cancellation. The booking is made up.
+This is a demo message written by Skyfix about a publicly listed cancellation. It was not sent by the airline, and the booking is made up.

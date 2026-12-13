@@ -2,31 +2,32 @@
 
 import type { TraceStep } from "@/lib/agent";
 
-const STAGES: [TraceStep["tool"], string, string][] = [
-  ["read_notice", "✉", "Reading your email"],
-  ["check_trip", "⇄", "Checking connections"],
-  ["search_flights", "✈", "Finding other routes"],
-  ["compare_carbon", "☘", "Measuring carbon"],
-  ["check_compensation", "€", "Checking your money"],
-  ["write_plan", "✎", "Writing your letter"],
+const STAGES: [TraceStep["tool"], string][] = [
+  ["read_notice", "Read the airline notice"],
+  ["check_trip", "Check connecting flights"],
+  ["search_flights", "Find other ways to travel"],
+  ["compare_carbon", "Compare carbon"],
+  ["check_compensation", "Check compensation"],
+  ["write_plan", "Draft your emails"],
 ];
 
 export default function AgentTimeline({ steps, running }: { steps: TraceStep[]; running: boolean }) {
   // write_plan is announced when it starts; the other steps when they finish.
   const done = running ? steps.filter((s) => s.tool !== "write_plan").length : STAGES.length;
   return (
-    <ol className="mt-5 grid grid-cols-3 gap-2 lg:grid-cols-6" aria-live="polite">
-      {STAGES.map(([tool, icon, title], i) => {
+    <ol className="panel space-y-3 p-5" aria-live="polite">
+      {STAGES.map(([tool, title], i) => {
         const state = i < done ? "done" : i === done ? "active" : "todo";
         return (
-          <li
-            key={tool}
-            className={`rounded-xl border p-3 text-center ${state === "active" ? "working border-route bg-route/10" : "border-ink/10 bg-ticket"} ${state === "todo" ? "opacity-40" : ""}`}
-          >
-            <span className={`mx-auto grid h-9 w-9 place-items-center rounded-full text-lg ${state === "done" ? "bg-confirm text-ticket" : "bg-ink/10"}`}>
-              {state === "done" ? "✓" : icon}
-            </span>
-            <span className="mt-2 block text-xs font-semibold leading-snug">{title}</span>
+          <li key={tool} className={`flex items-center gap-3 text-sm ${state === "todo" ? "text-muted" : "font-semibold"}`}>
+            {state === "active" ? (
+              <span className="spin h-5 w-5 rounded-full border-2 border-line border-t-airway" />
+            ) : (
+              <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${state === "done" ? "bg-confirm text-white" : "border-2 border-line"}`}>
+                {state === "done" ? "✓" : ""}
+              </span>
+            )}
+            {title}
           </li>
         );
       })}
