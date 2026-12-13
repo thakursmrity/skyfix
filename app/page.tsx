@@ -6,12 +6,10 @@ import RouteChart from "@/components/RouteChart";
 import AgentTimeline from "@/components/AgentTimeline";
 import { airport, guessRoute } from "@/lib/airports";
 import Results from "@/components/Results";
+import Know from "@/components/Know";
 
-type Tab = "paste" | "gmail" | "whatsapp";
+type Tab = "gmail" | "paste";
 type Match = { id: string; from: string; subject: string; date: string };
-
-const WA_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
-const WA_JOIN = process.env.NEXT_PUBLIC_WHATSAPP_JOIN_CODE ?? "";
 
 const primary = "rounded-md bg-ink px-5 py-2.5 font-semibold text-ticket hover:bg-[#1c4670] disabled:opacity-50";
 
@@ -28,7 +26,7 @@ export default function Home() {
   const [bellOpen, setBellOpen] = useState(false);
   const [permission, setPermission] = useState("default");
   const [checkedAt, setCheckedAt] = useState("");
-  const [tab, setTab] = useState<Tab>("paste");
+  const [tab, setTab] = useState<Tab>("gmail");
   const [connected, setConnected] = useState(false);
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -55,19 +53,7 @@ export default function Home() {
     if (flag) setTab("gmail");
     const openId = params.get("open");
     if (openId) open.current(openId);
-    const wa = params.get("wa");
-    if (wa) {
-      try {
-        const bin = atob(wa.replace(/-/g, "+").replace(/_/g, "/"));
-        const text = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-        setEmail(text);
-        setTab("whatsapp");
-        rescue(text);
-      } catch {
-        setError("That WhatsApp link could not be read. Forward the message to Skyfix again.");
-      }
-    }
-    if (flag || wa || openId) window.history.replaceState(null, "", "/");
+    if (flag || openId) window.history.replaceState(null, "", "/");
     return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -119,7 +105,7 @@ export default function Home() {
     };
   }, [connected, watch]);
 
-  async function loadDemo(type: "email" | "whatsapp") {
+  async function loadDemo(type: "email" | "real") {
     const res = await fetch(`/api/demo-email?type=${type}`);
     const data = await res.json();
     setEmail(data.email);
@@ -342,7 +328,7 @@ export default function Home() {
         <div className="lg:col-span-5">
             <div className="rounded-md border border-ink/25 bg-ticket">
               <div className="flex border-b border-ink/15" role="tablist">
-                {([["paste", "Paste"], ["gmail", "Gmail"], ["whatsapp", "WhatsApp"]] as [Tab, string][]).map(([id, name]) => (
+                {([["gmail", "From Gmail"], ["paste", "Paste message"]] as [Tab, string][]).map(([id, name]) => (
                   <button
                     key={id}
                     role="tab"
@@ -367,10 +353,15 @@ export default function Home() {
                       placeholder="Paste it here"
                       className="mt-2 w-full rounded-md border border-ink/25 bg-white p-3 text-sm leading-relaxed"
                     />
-                    <div className="mt-2 flex gap-4 text-sm">
-                      <button onClick={() => loadDemo("email")} className="font-semibold underline underline-offset-2">Try a sample email</button>
-                      <button onClick={() => loadDemo("whatsapp")} className="font-semibold underline underline-offset-2">Try a sample WhatsApp message</button>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                      <button onClick={() => loadDemo("real")} className="font-semibold underline underline-offset-2">Real case: SG 5106 Dubai to Delhi</button>
+                      <button onClick={() => loadDemo("email")} className="font-semibold underline underline-offset-2">Sample with a connection</button>
                     </div>
+                    <p className="mt-2 text-xs opacity-70">
+                      SG 5106 was reported cancelled on 2 December 2026 (
+                      <a className="underline" href="https://gulfnews.com/business/aviation/spicejet-crisis-deepens-indian-airports-issue-travel-alerts-dubai-flights-cancelled-1.500768811" target="_blank" rel="noopener noreferrer">Gulf News</a>
+                      ). The booking details are made up.
+                    </p>
                     <button onClick={() => rescue()} disabled={!email.trim()} className={`${primary} mt-4 w-full`}>
                       Rescue my trip
                     </button>
@@ -407,31 +398,14 @@ export default function Home() {
                     </div>
                   ))}
 
-                {tab === "whatsapp" && (
-                  <div>
-                    <p className="leading-relaxed">Send the airline message to Skyfix on WhatsApp. Skyfix replies with a link that opens your plan, ready to approve.</p>
-                    {WA_NUMBER ? (
-                      <a
-                        href={`https://wa.me/${WA_NUMBER}${WA_JOIN ? `?text=${encodeURIComponent("join " + WA_JOIN)}` : ""}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${primary} mt-4 block text-center`}
-                      >
-                        Open WhatsApp
-                      </a>
-                    ) : (
-                      <p className="mt-4 rounded-md bg-caution/15 p-3 text-sm">The WhatsApp number is not set up on this deployment yet.</p>
-                    )}
-                    {WA_JOIN && <p className="mt-3 text-sm opacity-70">This runs in the Twilio sandbox, so your first message is the join code. It is filled in for you.</p>}
-                  </div>
-                )}
-
                 {gmailNote && tab === "gmail" && <p className="mt-3 text-sm">{gmailNote}</p>}
                 {error && <p className="mt-3 rounded-md bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
               </div>
             </div>
         </div>
       </section>
+
+      <Know />
 
       <footer className="mt-16 border-t border-ink/15 pt-4 text-sm opacity-70">
         Skyfix is also an MCP server: AI agents can use its route, carbon, compensation and claim letter tools at{" "}
