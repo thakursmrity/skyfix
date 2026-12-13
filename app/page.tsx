@@ -298,7 +298,7 @@ export default function Home() {
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-8 lg:pb-12">
         <div className={view === "home" ? "space-y-10" : "hidden"}>
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1b33] via-[#173a8f] to-[#2b6be0] px-6 pb-24 pt-10 text-white sm:px-12 sm:pt-14">
+          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f1b33] via-[#173a8f] to-[#2b6be0] px-6 pb-24 pt-8 text-white sm:px-12 sm:pt-10">
             <svg viewBox="0 0 420 220" className="pointer-events-none absolute right-4 top-6 hidden w-[26rem] md:block" fill="none" aria-hidden>
               <path d="M20 180 Q190 10 390 70" stroke="#ff8d97" strokeWidth="3" strokeDasharray="6 9" strokeLinecap="round" />
               <path d="M20 180 Q260 230 390 70" stroke="#7ee0b5" strokeWidth="3" strokeLinecap="round" />
@@ -312,36 +312,45 @@ export default function Home() {
             </p>
           </section>
 
-          <section className="panel relative mx-auto !-mt-16 w-[calc(100%-1.5rem)] max-w-4xl p-6 shadow-xl sm:p-9" aria-label="Add your cancellation notice">
-            <label htmlFor="msg" className="display text-lg font-bold">Your cancellation notice</label>
-            <textarea
-              id="msg"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              rows={8}
-              placeholder="Paste the email or message from your airline"
-              className="mt-4 w-full rounded-xl border border-line bg-paper p-4 text-[15px] leading-7"
-            />
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button onClick={() => rescue()} disabled={!email.trim() || loading} className="btn btn-primary !px-6 !py-3 !text-base">Check this flight</button>
+          <section className="panel relative mx-auto !-mt-16 w-[calc(100%-1.5rem)] max-w-4xl p-6 shadow-xl sm:p-7" aria-label="Add your cancellation notice">
+            <h2 className="display text-lg font-bold">{connected ? "Your Gmail is connected" : "Got the airline's message?"}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted">
+              {connected
+                ? "Skyfix can find the cancellation email in your inbox. You can also paste it yourself."
+                : "Connect Gmail and Skyfix finds the cancellation email for you. You can also paste it yourself."}
+            </p>
+            <div className="mt-4">
               {connected ? (
-                <button onClick={findEmails} disabled={searching} className="btn btn-secondary !px-6 !py-3 !text-base">{searching ? "Searching your inbox" : "Find it in Gmail"}</button>
+                <button onClick={findEmails} disabled={searching} className="btn btn-primary !px-6 !py-3 !text-base">{searching ? "Searching your inbox" : "Find it in Gmail"}</button>
               ) : (
-                <a href="/api/auth/google" className="btn btn-secondary !px-6 !py-3 !text-base">Import from Gmail</a>
+                <a href="/api/auth/google" className="btn btn-secondary !px-6 !py-3 !text-base">Connect Gmail</a>
               )}
             </div>
-            {matches && matches.length > 0 && <div className="mt-5">{matchList(matches)}</div>}
-            {gmailNote && <p className="mt-4 text-sm">{gmailNote}</p>}
+            {matches && matches.length > 0 && <div className="mt-4">{matchList(matches)}</div>}
+            {gmailNote && <p className="mt-3 text-sm">{gmailNote}</p>}
+
+            <label htmlFor="msg" className="mt-5 block text-sm font-semibold">Or paste the message</label>
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
+              <textarea
+                id="msg"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                rows={2}
+                placeholder="Paste the email or text from your airline"
+                className="w-full flex-1 rounded-xl border border-line bg-paper px-4 py-2.5 text-sm leading-6"
+              />
+              <button onClick={() => rescue()} disabled={!email.trim() || loading} className="btn btn-primary !py-3">Check this flight</button>
+            </div>
             {error && <p className="mt-4 rounded-lg bg-route/10 p-3 text-sm font-medium text-route" role="alert">{error}</p>}
 
-            <div className="mt-8 border-t border-line pt-6">
-              <p className="font-semibold">No notice at hand? Try a sample. No sign in needed.</p>
+            <div className="mt-6 border-t border-line pt-5">
+              <p className="font-semibold">Just testing? Use a ready-made email. No sign in needed.</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {([
                   ["real", "ZRH", "LHR", "BA713, Zurich to London", "border-airway/30 bg-[#eef3ff]"],
                   ["email", "DEL", "LHR", "Delhi to London with a connection", "border-confirm/30 bg-[#eaf7f1]"],
                 ] as const).map(([type, a, b, label, tone]) => (
-                  <button key={type} onClick={() => loadDemo(type)} className={`rounded-2xl border-2 border-dashed p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${tone}`}>
+                  <button key={type} onClick={() => loadDemo(type)} className={`rounded-2xl border-2 border-dashed p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md ${tone}`}>
                     <span className="display flex items-center gap-3 text-2xl font-bold">
                       {a}
                       <span className="flex-1 border-t-2 border-dotted border-ink/30" />
