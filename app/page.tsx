@@ -433,6 +433,10 @@ export default function Home() {
         </div>
       </section>
 
+      <footer className="mt-16 border-t border-ink/15 pt-4 text-sm opacity-70">
+        Skyfix is also an MCP server: AI agents can use its route, carbon, compensation and claim letter tools at{" "}
+        <a href="/api/mcp" target="_blank" rel="noopener noreferrer" className="font-semibold underline">/api/mcp</a>.
+      </footer>
     </main>
   );
 }
