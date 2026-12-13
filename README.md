@@ -48,3 +48,11 @@ The webhook replies instantly with a link because Twilio waits only about 15 sec
 
 - Supabase approval log
 - Live flight and carbon APIs
+
+## Use Skyfix from your own agent (MCP)
+
+Endpoint: `https://YOUR_DOMAIN/api/mcp` (Streamable HTTP, no key needed).
+
+Tools: `routes_with_carbon`, `check_compensation`, `draft_claim_letter`. They are calculations and templates, not live airline data, and they call no model.
+
+Claude Code: `claude mcp add --transport http skyfix https://YOUR_DOMAIN/api/mcp`

@@ -157,7 +157,7 @@ export async function runAgent(
   return { plan, trace };
 }
 
-function compensationFor(n: Notice, euCarrier: boolean): Compensation {
+export function compensationFor(n: Notice, euCarrier: boolean): Compensation {
   const from = airport(n.from);
   const to = airport(n.to);
   if (!from || !to) return { coverage: "unknown" };
