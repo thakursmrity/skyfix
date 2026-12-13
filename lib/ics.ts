@@ -3,7 +3,7 @@ export function buildIcs(title: string, isoDate: string, description: string): s
   const stamp = (x: Date) => x.toISOString().replace(/[-:]/g, "").slice(0, 8);
   const start = stamp(d);
   const end = stamp(new Date(d.getTime() + 24 * 60 * 60 * 1000));
-  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",

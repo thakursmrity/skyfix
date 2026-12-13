@@ -4,13 +4,21 @@ An AI agent that rescues travellers from cancelled flights. Connect Gmail (or pa
 
 Built by team Mission Automatable for the Agent Stack 48 hackathon.
 
+## Try it in one minute (no sign in)
+
+1. Open https://skyfix-agent.vercel.app/
+2. Press **BA713 Zurich to London** (or the Delhi to London sample), then **Check this flight**.
+3. Pick how to travel, read the emails, press **Send in demo mode**, and add the reminder to your calendar.
+
+Gmail import and real sending work only for Google accounts added as test users.
+
 ## How it works
 
-1. The user connects Gmail (read-only). The app runs one filtered search for airline disruption emails, shows only sender, subject and date, and reads the body only after the user clicks Use this one. The email goes to `/api/agent`.
-2. Claude runs a tool loop (max 8 turns): `get_itinerary`, `check_knock_on`, `search_alternatives`, `carbon_compare`, `calculate_compensation`, then `submit_plan`.
-3. The page shows each proposed action as a card with Approve or Skip, plus an approval log.
+1. The traveller pastes the airline notice, or imports it from Gmail after connecting.
+2. A small Claude model reads the notice. Code then checks connections, routes, carbon and compensation. A second Claude call writes the summary and the claim letter.
+3. The traveller sees each email before it goes, can edit it, and approves it. Reminders go to Google Calendar or an .ics file.
 
-Flight data, emissions and compensation rules are mock files in `/data` so the demo is reproducible. Emissions values and compensation amounts are illustrative; verify against official sources before real use.
+The mobile app shown on screen is a preview, not a released app. Flight data, emissions factors and compensation rules in `/data` are illustrative; verify against official sources before real use.
 
 ## Run locally
 
@@ -20,7 +28,7 @@ cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
 npm run dev
 ```
 
-Open http://localhost:3000 and click Connect Gmail. Gmail needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see below). Without them, open Or paste an email manually and click Load demo email.
+Open http://localhost:3000 and click Connect Gmail. Gmail needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see below). Without them, use one of the samples on the home screen.
 
 ## Gmail setup
 
