@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Plan, PlanAction, TraceStep } from "@/lib/agent";
 import RouteChart from "@/components/RouteChart";
+import AgentTimeline from "@/components/AgentTimeline";
+import { guessRoute } from "@/lib/airports";
 import PlanView, { type Decision, type LogEntry } from "@/components/PlanView";
 
 type Tab = "paste" | "gmail" | "whatsapp";
@@ -11,44 +13,20 @@ type Match = { id: string; from: string; subject: string; date: string };
 const WA_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
 const WA_JOIN = process.env.NEXT_PUBLIC_WHATSAPP_JOIN_CODE ?? "";
 
-const STEPS = [
-  "Reading your message",
-  "Checking what else breaks",
-  "Searching other flights",
-  "Comparing carbon",
-  "Working out compensation",
-  "Writing your plan",
-];
-
-function stageFor(tool: string): number {
-  switch (tool) {
-    case "get_itinerary":
-    case "check_knock_on":
-      return 1;
-    case "search_alternatives":
-      return 2;
-    case "carbon_compare":
-      return 3;
-    case "calculate_compensation":
-      return 4;
-    case "submit_plan":
-      return 5;
-    default:
-      return 0;
-  }
-}
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
 const primary = "rounded-md bg-ink px-5 py-2.5 font-semibold text-ticket hover:bg-[#1c4670] disabled:opacity-50";
 
 export default function Home() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [stage, setStage] = useState(0);
+  const [steps, setSteps] = useState<TraceStep[]>([]);
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [trace, setTrace] = useState<TraceStep[]>([]);
+  const [account, setAccount] = useState("");
+  const [alerts, setAlerts] = useState<Match[]>([]);
+  const [toast, setToast] = useState<Match | null>(null);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [permission, setPermission] = useState("default");
+  const [checkedAt, setCheckedAt] = useState("");
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [log, setLog] = useState<LogEntry[]>([]);
   const [tab, setTab] = useState<Tab>("paste");
@@ -56,16 +34,28 @@ export default function Home() {
   const [searching, setSearching] = useState(false);
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [gmailNote, setGmailNote] = useState("");
-  const stageRef = useRef(0);
-  const chain = useRef<Promise<void>>(Promise.resolve());
+  const busy = useRef(false);
+  const open = useRef<(id: string) => void>(() => {});
   const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch("/api/gmail/status").then((r) => r.json()).then((d) => setConnected(d.connected)).catch(() => {});
+    fetch("/api/gmail/status")
+      .then((r) => r.json())
+      .then((d) => {
+        setConnected(d.connected);
+        setAccount(d.email ?? "");
+      })
+      .catch(() => {});
+    if ("Notification" in window) setPermission(Notification.permission);
+    navigator.serviceWorker?.register("/sw.js").catch(() => {});
+    const onMessage = (e: MessageEvent) => e.data?.type === "open-email" && open.current(e.data.id);
+    navigator.serviceWorker?.addEventListener("message", onMessage);
     const params = new URLSearchParams(window.location.search);
     const flag = params.get("gmail");
     if (flag === "error") setGmailNote("Gmail did not connect. Try connecting again.");
     if (flag) setTab("gmail");
+    const openId = params.get("open");
+    if (openId) open.current(openId);
     const wa = params.get("wa");
     if (wa) {
       try {
@@ -78,23 +68,61 @@ export default function Home() {
         setError("That WhatsApp link could not be read. Forward the message to Skyfix again.");
       }
     }
-    if (flag || wa) window.history.replaceState(null, "", "/");
+    if (flag || wa || openId) window.history.replaceState(null, "", "/");
+    return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // While Gmail is connected, look for new cancellation emails. Subject rules only, so no tokens are used.
+  const watch = useCallback(async () => {
+    const res = await fetch("/api/gmail/search?quick=1").catch(() => null);
+    if (!res) return;
+    if (res.status === 401) {
+      setConnected(false);
+      setGmailNote("Your Gmail connection expired. Connect again to keep getting alerts.");
+      return;
+    }
+    if (!res.ok) return;
+    const found: Match[] = (await res.json()).matches;
+    setCheckedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    setAlerts(found);
+
+    const key = `skyfix-seen:${account}`;
+    let seen: string[] | null = null;
+    try {
+      seen = JSON.parse(localStorage.getItem(key) ?? "null");
+      localStorage.setItem(key, JSON.stringify([...new Set([...(seen ?? []), ...found.map((m) => m.id)])].slice(-100)));
+    } catch {}
+    // On the first check, only an email from the last day counts as news.
+    const fresh = found.filter((m) => (seen ? !seen.includes(m.id) : Date.now() - Date.parse(m.date) < 86_400_000));
+    if (!fresh.length) return;
+    const newest = fresh[0];
+    setToast(newest);
+    if ("Notification" in window && Notification.permission === "granted") {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      registration?.showNotification("Skyfix: flight cancellation found", {
+        body: `${newest.subject}. Tap to start your rescue plan.`,
+        tag: newest.id,
+        data: { id: newest.id },
+      });
+    }
+  }, [account]);
+
+  useEffect(() => {
+    if (!connected) return;
+    watch();
+    const timer = setInterval(watch, 30_000);
+    const onVisible = () => !document.hidden && watch();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [connected, watch]);
 
   useEffect(() => {
     if (plan) resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [plan]);
-
-  function advanceTo(target: number) {
-    chain.current = chain.current.then(async () => {
-      while (stageRef.current < target) {
-        stageRef.current += 1;
-        setStage(stageRef.current);
-        await sleep(950);
-      }
-    });
-  }
 
   async function loadDemo(type: "email" | "whatsapp") {
     const res = await fetch(`/api/demo-email?type=${type}`);
@@ -103,14 +131,16 @@ export default function Home() {
   }
 
   async function rescue(text: string = email) {
+    if (busy.current) return;
+    busy.current = true;
+    setEmail(text);
     setLoading(true);
     setError("");
     setPlan(null);
     setDecisions({});
     setLog([]);
-    stageRef.current = 0;
-    setStage(0);
-    chain.current = sleep(1400).then(() => undefined);
+    setSteps([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
     try {
       const res = await fetch("/api/agent", {
         method: "POST",
@@ -134,21 +164,18 @@ export default function Home() {
         for (const line of lines) {
           if (!line.trim()) continue;
           const ev = JSON.parse(line);
-          if (ev.type === "step") advanceTo(stageFor(ev.tool));
+          if (ev.type === "step") setSteps((all) => [...all, ev.step]);
           else if (ev.type === "plan") final = ev;
           else if (ev.type === "error") throw new Error(ev.message);
         }
       }
       if (!final) throw new Error("The agent stopped before it finished.");
-      advanceTo(6);
-      await chain.current;
-      await sleep(1500);
       setPlan(final.plan);
-      setTrace(final.trace);
     } catch (e) {
       setError(`${e instanceof Error ? e.message : "Something went wrong."} Check the message and try again.`);
     } finally {
       setLoading(false);
+      busy.current = false;
     }
   }
 
@@ -162,7 +189,8 @@ export default function Home() {
       if (res.status === 401) setConnected(false);
       if (!res.ok) throw new Error(data.error ?? "Gmail search failed.");
       setMatches(data.matches);
-      if (data.matches.length === 0) setGmailNote("No flight cancellation emails in the last 90 days. Paste one instead.");
+      if (data.matches.length === 0)
+        setGmailNote(`No flight cancellation emails in the last 90 days in ${account || "the connected account"}. If yours went to another address, disconnect and connect that one.`);
     } catch (e) {
       setGmailNote(e instanceof Error ? e.message : "Gmail search failed.");
     } finally {
@@ -172,16 +200,28 @@ export default function Home() {
 
   async function useEmail(id: string) {
     setGmailNote("");
+    setToast(null);
+    setBellOpen(false);
+    setTab("gmail");
     const res = await fetch(`/api/gmail/message?id=${id}`);
     const data = await res.json();
     if (!res.ok) return setGmailNote(data.error ?? "That email could not be read.");
     setEmail(data.email);
     await rescue(data.email);
   }
+  open.current = useEmail;
+
+  async function turnOnAlerts() {
+    if (!("Notification" in window)) return;
+    setPermission(await Notification.requestPermission());
+  }
 
   async function disconnect() {
     await fetch("/api/auth/logout", { method: "POST" });
     setConnected(false);
+    setAccount("");
+    setAlerts([]);
+    setToast(null);
     setMatches(null);
     setGmailNote("Gmail disconnected.");
   }
@@ -201,44 +241,123 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
-  const chartStage = loading ? stage : plan ? 6 : -1;
+  const found = (tool: TraceStep["tool"]) => steps.find((x) => x.tool === tool);
+  const read = found("read_notice") as Extract<TraceStep, { tool: "read_notice" }> | undefined;
+  const trip = found("check_trip") as Extract<TraceStep, { tool: "check_trip" }> | undefined;
+  const flights = found("search_flights") as Extract<TraceStep, { tool: "search_flights" }> | undefined;
+  const guess = steps.length || loading ? guessRoute(email) : {};
+  const route = { from: read?.notice.from ?? guess.from, to: read?.notice.to ?? guess.to };
+  const active = loading || Boolean(plan);
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-28 pt-8 sm:px-8">
-      <header className="flex items-baseline justify-between">
+      <header className="flex items-center justify-between gap-3">
         <span className="w-cond text-3xl font-extrabold tracking-tight">Skyfix</span>
-        <span className="hidden text-sm opacity-60 sm:inline">Built by Mission Automatable for Agent Stack 48</span>
+        {connected ? (
+          <div className="relative flex items-center gap-2">
+            <button
+              onClick={() => setBellOpen((o) => !o)}
+              aria-label={`Alerts, ${alerts.length}`}
+              className="relative rounded-full border border-ink/20 bg-ticket p-2.5"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0" />
+              </svg>
+              {alerts.length > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-route px-1.5 text-xs font-bold text-ticket">{alerts.length}</span>}
+            </button>
+            <div className="flex items-center gap-2 rounded-full border border-ink/20 bg-ticket py-1.5 pl-1.5 pr-3">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-ink font-bold uppercase text-ticket">{(account || "?")[0]}</span>
+              <span className="leading-tight">
+                <span className="block max-w-[14rem] truncate text-sm font-semibold">{account || "Gmail connected"}</span>
+                <button onClick={disconnect} className="block text-xs underline underline-offset-2">Disconnect</button>
+              </span>
+            </div>
+            {bellOpen && (
+              <div className="absolute right-0 top-14 z-20 w-80 rounded-xl border border-ink/20 bg-ticket p-3 shadow-xl">
+                <p className="font-bold">Flight alerts</p>
+                <p className="text-xs opacity-60">{checkedAt ? `Last checked ${checkedAt}` : "Checking"}. Keep this tab open.</p>
+                {alerts.length === 0 && <p className="mt-2 text-sm">No cancellation emails yet.</p>}
+                <ul className="mt-2 max-h-72 space-y-1 overflow-auto">
+                  {alerts.map((m) => (
+                    <li key={m.id}>
+                      <button onClick={() => useEmail(m.id)} className="w-full rounded-md p-2 text-left text-sm font-semibold hover:bg-ink/5">{m.subject}</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          <a href="/api/auth/google" className="rounded-full border border-ink/30 bg-ticket px-4 py-2 text-sm font-semibold">Connect Gmail for alerts</a>
+        )}
       </header>
 
-      <section className="mt-10 grid gap-10 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-7">
-          <h1 className="w-cond max-w-[14ch] text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">
-            Flight cancelled. Now what?
-          </h1>
-          <p className="mt-5 max-w-[48ch] text-lg leading-relaxed">
-            Skyfix reads the airline&apos;s message, finds what else it breaks, and lines up a way out. You approve every step.
-          </p>
-          <div className="mt-8">
-            <RouteChart stage={chartStage} />
+      {connected && permission === "default" && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-route/40 bg-route/10 p-4">
+          <p className="font-semibold">Get a notification the moment a cancellation email arrives.</p>
+          <button onClick={turnOnAlerts} className={primary}>Turn on notifications</button>
+        </div>
+      )}
+      {connected && permission === "denied" && (
+        <p className="mt-5 rounded-xl bg-caution/15 p-3 text-sm">Notifications are blocked for this site. Allow them in your browser&apos;s site settings. Alerts still show here.</p>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-30 w-[min(22rem,90vw)] rounded-xl border-2 border-route bg-ticket p-4 shadow-2xl" role="alert">
+          <p className="text-sm font-bold text-route">Flight cancellation found</p>
+          <p className="mt-1 font-semibold">{toast.subject}</p>
+          <div className="mt-3 flex gap-2">
+            <button onClick={() => useEmail(toast.id)} className={primary}>Start rescue</button>
+            <button onClick={() => setToast(null)} className="px-3 font-medium">Later</button>
           </div>
+        </div>
+      )}
+
+      <section className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="lg:col-span-7">
+          {active ? (
+            <>
+              <h1 className="w-cond text-4xl font-extrabold tracking-tight sm:text-5xl">
+                {route.from && route.to ? `${route.from} to ${route.to} is cancelled` : "Your flight is cancelled"}
+              </h1>
+              <div className="mt-5">
+                <RouteChart
+                  from={route.from}
+                  to={route.to}
+                  connections={trip?.connections ?? []}
+                  vias={(flights?.options ?? []).flatMap((o) => (o.via ? [o.via] : []))}
+                  stage={steps.length}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="hero-card rounded-2xl p-8 text-ticket sm:p-10">
+              <h1 className="w-cond max-w-[14ch] text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">Flight cancelled. Now what?</h1>
+              <p className="mt-5 max-w-[46ch] text-lg leading-relaxed opacity-90">
+                Skyfix spots the airline&apos;s email, maps what it breaks, and lines up a way out. You approve every step.
+              </p>
+              <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+                {[["1. Spot", "Alerts you when the email lands"], ["2. Map", "Shows the route and what else is hit"], ["3. Fix", "New flights, carbon and your claim"]].map(([t, d]) => (
+                  <li key={t} className="rounded-xl bg-white/10 p-4">
+                    <p className="font-bold">{t}</p>
+                    <p className="mt-1 text-sm opacity-80">{d}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-5">
-          {loading ? (
-            <div className="rounded-md border border-ink/25 bg-ticket p-6" aria-live="polite">
-              <h2 className="w-cond text-3xl font-extrabold tracking-tight">Rescuing your trip</h2>
-              <ol className="mt-5 space-y-3">
-                {STEPS.map((s, i) => {
-                  const state = i < stage ? "done" : i === stage ? "active" : "todo";
-                  return (
-                    <li key={s} className={`flex items-center gap-3 ${state === "todo" ? "opacity-40" : ""}`}>
-                      <span className="step-dot" data-state={state} />
-                      <span className={state === "active" ? "font-bold" : ""}>{s}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
+          {active ? (
+            <>
+              <AgentTimeline steps={steps} running={loading} />
+              {!loading && (
+                <button onClick={() => { setPlan(null); setSteps([]); }} className="mt-3 text-sm font-semibold underline underline-offset-2">
+                  Rescue another flight
+                </button>
+              )}
+            </>
           ) : (
             <div className="rounded-md border border-ink/25 bg-ticket">
               <div className="flex border-b border-ink/15" role="tablist">
@@ -304,7 +423,6 @@ export default function Home() {
                           ))}
                         </ul>
                       )}
-                      <button onClick={disconnect} className="mt-4 text-sm font-semibold underline underline-offset-2">Disconnect Gmail</button>
                     </div>
                   ))}
 
@@ -336,7 +454,7 @@ export default function Home() {
       </section>
 
       <div ref={resultsRef} className="scroll-mt-6">
-        {plan && <PlanView plan={plan} trace={trace} decisions={decisions} log={log} onDecide={decide} onDownload={downloadIcs} />}
+        {plan && <PlanView plan={plan} decisions={decisions} log={log} onDecide={decide} onDownload={downloadIcs} />}
       </div>
     </main>
   );

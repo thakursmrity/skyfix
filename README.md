@@ -29,6 +29,8 @@ Open http://localhost:3000 and click Connect Gmail. Gmail needs `GOOGLE_CLIENT_I
 3. Create an OAuth client of type Web application. Add the redirect URI `http://localhost:3000/api/auth/google/callback` and your deployed URL plus `/api/auth/google/callback`.
 4. Put the client id and secret in `.env.local` and in your hosting environment settings.
 
+Alerts: while Gmail is connected and the tab is open, Skyfix checks every 30 seconds for new cancellation emails (subject rules only, no model tokens) and shows a notification.
+
 Privacy: read-only scope, a narrow search, the user confirms the match, the token lives in a short-lived httpOnly cookie, nothing is stored, and Disconnect revokes access.
 
 ## WhatsApp setup (Twilio sandbox)

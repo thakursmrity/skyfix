@@ -1,13 +1,12 @@
 "use client";
 
-import type { Plan, PlanAction, TraceStep } from "@/lib/agent";
+import type { Plan, PlanAction } from "@/lib/agent";
 
 export type Decision = "approved" | "skipped";
 export type LogEntry = { id: string; title: string; decision: Decision; at: string };
 
 type Props = {
   plan: Plan;
-  trace: TraceStep[];
   decisions: Record<string, Decision>;
   log: LogEntry[];
   onDecide: (a: PlanAction, d: Decision) => void;
@@ -32,7 +31,7 @@ function Icon({ type }: { type: PlanAction["type"] }) {
   return <svg {...common}><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0" /></svg>;
 }
 
-export default function PlanView({ plan, trace, decisions, log, onDecide, onDownload }: Props) {
+export default function PlanView({ plan, decisions, log, onDecide, onDownload }: Props) {
   const decided = Object.keys(decisions).length;
   const approved = Object.values(decisions).filter((d) => d === "approved").length;
   const all = decided === plan.actions.length;
@@ -133,12 +132,6 @@ export default function PlanView({ plan, trace, decisions, log, onDecide, onDown
               ))}
             </ul>
           )}
-          <details className="mt-8">
-            <summary className="cursor-pointer text-sm font-semibold">How the agent worked</summary>
-            <ol className="mt-2 list-decimal pl-5 text-sm opacity-80">
-              {trace.map((t, i) => <li key={i}>{t.tool}</li>)}
-            </ol>
-          </details>
         </aside>
       </div>
     </section>

@@ -18,8 +18,8 @@ export async function getToken(): Promise<string | null> {
 }
 
 export const SEARCH_QUERY =
-  "(subject:cancelled OR subject:canceled OR subject:cancellation OR subject:disruption OR subject:rescheduled) " +
-  "subject:(flight OR booking OR trip OR journey) newer_than:90d";
+  "(cancelled OR canceled OR cancellation OR disrupted OR disruption OR rescheduled) " +
+  "(flight OR PNR OR airline) newer_than:90d";
 
 export async function gmailFetch(token: string, path: string) {
   const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, {

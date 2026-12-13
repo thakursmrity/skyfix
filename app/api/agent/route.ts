@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       const send = (o: unknown) => controller.enqueue(encoder.encode(JSON.stringify(o) + "\n"));
       try {
         send({ type: "start" });
-        const result = await runAgent(email, (t) => send({ type: "step", tool: t.tool }));
+        const result = await runAgent(email, (t) => send({ type: "step", step: t }));
         send({ type: "plan", ...result });
       } catch (e) {
         send({ type: "error", message: e instanceof Error ? e.message : "Something went wrong." });
